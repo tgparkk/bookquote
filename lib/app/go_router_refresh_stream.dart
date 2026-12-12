@@ -11,7 +11,17 @@ import 'package:flutter/foundation.dart';
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();
-    _subscription = stream.asBroadcastStream().listen((_) => notifyListeners());
+    // Supabase auth 스트림은 토큰 자동 갱신이 일시적으로 실패하면
+    // (`AuthRetryableFetchException`, 5xx·네트워크 오류) 세션은 유지한 채
+    // 에러 이벤트를 흘린다. onError가 없으면 처리되지 않은 비동기 에러가 되어
+    // Crashlytics에 fatal로 기록되므로, 여기서 받아 무시한다 — gotrue가 다음
+    // 갱신 틱에서 스스로 재시도한다.
+    _subscription = stream.asBroadcastStream().listen(
+      (_) => notifyListeners(),
+      onError: (Object error, StackTrace stack) {
+        if (kDebugMode) debugPrint('[router] auth stream error: $error');
+      },
+    );
   }
 
   late final StreamSubscription<dynamic> _subscription;
