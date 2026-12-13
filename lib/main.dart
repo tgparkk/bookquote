@@ -14,6 +14,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthRetryableFetchException;
 
 import 'app/deep_link_handler.dart';
 import 'app/router.dart';
@@ -39,7 +41,11 @@ Future<void> main() async {
         .setCrashlyticsCollectionEnabled(!kDebugMode);
     FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
     PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      // Supabase 인증 서버의 일시 오류(5xx·네트워크)는 gotrue가 재시도하고
+      // 세션도 유지되므로 앱 크래시가 아니다 — non-fatal로만 남긴다.
+      final isTransientAuthError = error is AuthRetryableFetchException;
+      FirebaseCrashlytics.instance
+          .recordError(error, stack, fatal: !isTransientAuthError);
       return true;
     };
     // PR-PB: FCM 백그라운드/종료 상태 메시지 핸들러 등록(반드시 top-level 함수).
