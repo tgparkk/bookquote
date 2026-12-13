@@ -28,7 +28,12 @@ final bookSearchQueryProvider =
     NotifierProvider<BookSearchQueryNotifier, String>(BookSearchQueryNotifier.new);
 
 /// 단일 페이지 검색 결과 + 캐시 사전조회 책 목록을 합쳐 노출.
-final bookSearchProvider = FutureProvider.autoDispose<BookSearchResult>((ref) async {
+///
+/// 실패해도 자동 재시도하지 않는다(`retry: _noRetry`). Riverpod 3 기본값은 최대
+/// 10회 재시도라, 알라딘이 실패하는 동안 검색 1번이 Edge Function 11번 호출로
+/// 불어나고 일일 한도(5,000)도 빨리 닳는다. 사용자는 검색어를 다시 입력해 재시도한다.
+final bookSearchProvider = FutureProvider.autoDispose<BookSearchResult>(
+    retry: _noRetry, (ref) async {
   final query = ref.watch(bookSearchQueryProvider).trim();
   if (query.length < 2) return const BookSearchResult.empty();
 
@@ -38,8 +43,13 @@ final bookSearchProvider = FutureProvider.autoDispose<BookSearchResult>((ref) as
   final cachedFuture = _safeCached(repo, query);
   final remoteFuture = _safeRemote(repo, query);
 
-  final cached = await cachedFuture;
-  final remote = await remoteFuture;
+  // 두 Future에 동시에 리스너를 붙인다. 하나씩 await하면 첫 번째를 기다리는 동안
+  // 두 번째가 먼저 실패할 때 리스너가 없어 '처리되지 않은 오류'로 새고,
+  // Crashlytics에 fatal로 기록된다(1.5.1 BookRepositoryException(UPSTREAM)).
+  // Future.wait는 첫 오류를 감싸지 않고 그대로 던지므로 UI의 에러 분기는 그대로다.
+  final results = await Future.wait<Object>([cachedFuture, remoteFuture]);
+  final cached = results[0] as List<Book>;
+  final remote = results[1] as AladinSearchResponse;
 
   // 같은 isbn13은 캐시(이미 영속화) 우선. dto는 캐시에 없는 것만 표시.
   final cachedIsbns = cached.map((b) => b.isbn13).toSet();
@@ -52,6 +62,8 @@ final bookSearchProvider = FutureProvider.autoDispose<BookSearchResult>((ref) as
     totalRemote: remote.totalResults,
   );
 });
+
+Duration? _noRetry(int retryCount, Object error) => null;
 
 Future<List<Book>> _safeCached(BookRepository repo, String query) async {
   try {
