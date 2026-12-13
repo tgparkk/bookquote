@@ -478,7 +478,20 @@ class BookRepository {
     try {
       res = await _client.functions.invoke(_searchFn, body: body);
     } on FunctionException catch (e) {
-      throw BookRepositoryException('UPSTREAM', e.details?.toString() ?? e.toString());
+      // Edge Function은 실패 시 non-2xx + `{error: {code, message}}`를 보낸다
+      // (예: 알라딘 한도 초과 → 429 RATE_LIMIT). 그 code를 살려야 UI가
+      // 한도 초과 안내를 띄울 수 있다. envelope이 없으면 UPSTREAM.
+      final details = e.details;
+      if (details is Map && details['error'] is Map) {
+        final err = EdgeError.fromJson(
+          Map<String, dynamic>.from(details['error'] as Map),
+        );
+        throw BookRepositoryException(err.code, err.message);
+      }
+      throw BookRepositoryException(
+        'UPSTREAM',
+        details?.toString() ?? e.toString(),
+      );
     }
 
     final data = res.data;
