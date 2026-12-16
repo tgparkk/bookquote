@@ -1,5 +1,8 @@
 // Edge Function `aladin-search` 응답 DTO.
 //
+// 이름은 레거시 — 알라딘 OpenAPI 종료(2026-10-30) 후 Edge Function이 YES24 응답을
+// 같은 필드 이름으로 매핑해 돌려준다(구버전 앱 호환).
+//
 // 도메인 `Book`과 의도적으로 분리. V2에서 네이버 등 다른 메타 소스를 추가해도
 // 도메인이 깨지지 않게 하기 위함.
 
@@ -34,8 +37,8 @@ abstract class AladinBookDto with _$AladinBookDto {
     String? description,
     String? categoryName,
     String? itemId,
-    // Google Books API에서 ISBN13으로 조회해 Edge Function이 머지한 페이지 수.
-    // 알라딘은 page_count를 주지 않으므로 항상 Google Books 출처. 미수집은 null.
+    // YES24 `pages`(detail=Y). 미수집은 null — 등록 후 enrich-book-page-count가
+    // Google Books로 보강.
     int? pageCount,
   }) = _AladinBookDto;
 

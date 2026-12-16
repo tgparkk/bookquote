@@ -1,6 +1,7 @@
 // 책 데이터 레이어.
 //
 // 1. `searchBooks(query)` — Edge Function `aladin-search` 호출, AladinBookDto 리스트
+//    (함수·DTO 이름은 레거시. 알라딘 OpenAPI 종료(2026-10-30) 후 실제 공급자는 YES24)
 // 2. `lookupByIsbn(isbn)` — Edge Function lookup 모드
 // 3. `upsertBook(dto)` — Supabase `upsert_book(book jsonb)` RPC, 영속화 후 도메인 Book 반환
 // 4. `findCachedByQuery(query)` — `public.books`에서 title/author ilike 사전 조회
@@ -43,7 +44,7 @@ class BookRepository {
   static const _booksTable = 'books';
   static const _userBooksTable = 'user_books';
 
-  /// 알라딘 검색 (Edge Function 경유).
+  /// 책 검색 (Edge Function 경유 — 공급자 YES24).
   Future<AladinSearchResponse> searchBooks({
     required String query,
     int page = 1,
@@ -62,7 +63,7 @@ class BookRepository {
     return _invokeAladin({'mode': 'lookup', 'isbn': isbn});
   }
 
-  /// 알라딘 응답 한 건을 `public.books`에 upsert. 반환은 영속화된 도메인 [Book].
+  /// 검색 응답 한 건을 `public.books`에 upsert. 반환은 영속화된 도메인 [Book].
   Future<Book> upsertBook(AladinBookDto dto) async {
     final payload = <String, dynamic>{
       'isbn13': dto.isbn13,
@@ -74,7 +75,7 @@ class BookRepository {
       if (dto.coverUrl != null) 'cover_url': dto.coverUrl,
       if (dto.description != null) 'description': dto.description,
       if (dto.categoryName != null) 'category_name': dto.categoryName,
-      'source': 'aladin',
+      'source': 'yes24',
       if (dto.itemId != null) 'source_id': dto.itemId,
       if (dto.pageCount != null) 'page_count': dto.pageCount,
     };
@@ -124,7 +125,7 @@ class BookRepository {
     }
   }
 
-  /// 캐시된 books 테이블에서 title/author 부분일치로 미리 찾는다 (알라딘 호출 비용 절감).
+  /// 캐시된 books 테이블에서 title/author 부분일치로 미리 찾는다 (외부 API 호출 절감).
   Future<List<Book>> findCachedByQuery(String query, {int limit = 5}) async {
     final pattern = '%${_escapeLike(query.trim())}%';
     try {

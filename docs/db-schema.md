@@ -205,10 +205,10 @@ user_crypto_envelopes⏳ PK = user_id                    — E2EE 마스터키 w
 
 | 함수 | 경로 | 역할 | 상태 |
 |---|---|---|---|
-| `aladin-search` | `supabase/functions/aladin-search/index.ts` | 알라딘 OpenAPI 프록시 — `ALADIN_TTB_KEY` 은닉 + JWT 강제(봇 차단) + 통일 에러 envelope. `{mode:"search",query,page?,size?}` / `{mode:"lookup",isbn}` | **배포됨** |
+| `aladin-search` | `supabase/functions/aladin-search/index.ts` | 책 검색 프록시(이름은 레거시 — 알라딘 OpenAPI 2026-10-30 종료 후 YES24 Open API) — `YES24_API_KEY` 은닉 + JWT 강제(봇 차단) + 통일 에러 envelope. `{mode:"search",query,page?,size?}` / `{mode:"lookup",isbn}` | **배포됨** |
 | `delete-account` | `supabase/functions/delete-account/index.ts` | 호출자 본인 계정 영구 삭제 — Authorization JWT로 `getUser()` 확인 → service_role 클라이언트로 `auth.admin.deleteUser(user.id)` → cascade가 데이터 정리. Apple Guideline 5.1.1(v) + Google Play 요구 | **코드 작성 완료, 배포 미완** (`npx --yes supabase functions deploy delete-account` — `SUPABASE_URL`/`SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY`는 Edge Function에 자동 주입이라 별도 시크릿 설정 불필요). STAGES Stage 5 |
 
-공통: `supabase/functions/_shared/cors.ts`(CORS 헤더), `_shared/aladin.ts`(알라딘 호출 로직).
+공통: `supabase/functions/_shared/cors.ts`(CORS 헤더), `_shared/yes24.ts`(YES24 호출·매핑 로직, 테스트 `yes24_test.ts`).
 
 ---
 

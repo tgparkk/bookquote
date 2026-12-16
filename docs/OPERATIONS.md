@@ -73,7 +73,7 @@
 | 항목 | 값 |
 |---|---|
 | URL / anon key | `.env.json`의 `SUPABASE_URL` / `SUPABASE_ANON_KEY` |
-| Edge Functions | `aladin-search`(책 검색 프록시, ALADIN_TTB_KEY 사용), `delete-account`(인앱 계정 삭제), `push-notification`, `enrich-book-page-count`, `backfill-page-counts` |
+| Edge Functions | `aladin-search`(책 검색 프록시 — 이름은 레거시, 공급자 YES24, YES24_API_KEY 사용), `delete-account`(인앱 계정 삭제), `push-notification`, `enrich-book-page-count`, `backfill-page-counts` |
 | 보안 | 전 테이블 RLS. E2EE 잠금 인용구는 AES-256-GCM on-device key(서버는 평문 모름) |
 | 스키마/운영 문서 | `docs/db-schema.md`, `docs/db-operations.md` |
 

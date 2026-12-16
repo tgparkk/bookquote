@@ -293,8 +293,8 @@ as int,
 /// @nodoc
 mixin _$AladinBookDto {
 
- String get isbn13; String? get isbn10; String get title; String? get author; String? get publisher; String? get pubDate; String? get coverUrl; String? get description; String? get categoryName; String? get itemId;// Google Books API에서 ISBN13으로 조회해 Edge Function이 머지한 페이지 수.
-// 알라딘은 page_count를 주지 않으므로 항상 Google Books 출처. 미수집은 null.
+ String get isbn13; String? get isbn10; String get title; String? get author; String? get publisher; String? get pubDate; String? get coverUrl; String? get description; String? get categoryName; String? get itemId;// YES24 `pages`(detail=Y). 미수집은 null — 등록 후 enrich-book-page-count가
+// Google Books로 보강.
  int? get pageCount;
 /// Create a copy of AladinBookDto
 /// with the given fields replaced by the non-null parameter values.
@@ -512,8 +512,8 @@ class _AladinBookDto implements AladinBookDto {
 @override final  String? description;
 @override final  String? categoryName;
 @override final  String? itemId;
-// Google Books API에서 ISBN13으로 조회해 Edge Function이 머지한 페이지 수.
-// 알라딘은 page_count를 주지 않으므로 항상 Google Books 출처. 미수집은 null.
+// YES24 `pages`(detail=Y). 미수집은 null — 등록 후 enrich-book-page-count가
+// Google Books로 보강.
 @override final  int? pageCount;
 
 /// Create a copy of AladinBookDto

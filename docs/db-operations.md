@@ -209,7 +209,7 @@ psql postgresql://postgres:postgres@localhost:54322/postgres -c "SELECT COUNT(*)
 ### 주간 (월요일 15분)
 ```
 □ Auth Logs — 비정상 대량 가입 시도
-□ Edge Logs — aladin-search 에러율 (키 만료 징후)
+□ Edge Logs — aladin-search 에러율(YES24 키 만료 징후) + 로그에서 `RATE_LIMIT` 검색(한도 초과는 HTTP 200으로 나가 에러율에 안 잡힘)
 □ Authentication > Users — 지난 7일 신규 가입자
 □ 주간 수동 백업 (data-only)
 ```
@@ -275,9 +275,9 @@ ORDER BY quotes_24h DESC;
 3. git 히스토리 노출 키 제거 (BFG Repo Cleaner)
 4. 노출 시간 동안 Auth Logs·API Logs 비정상 호출 검토
 
-### 5-3. 알라딘 API 키 노출
-1. 알라딘 개발자센터 → TTB Key 재발급
-2. Supabase > Settings > Edge Functions > `ALADIN_TTB_KEY` 업데이트
+### 5-3. YES24 API 키 노출 (책 검색 — 알라딘 OpenAPI는 2026-10-30 종료)
+1. [예스24 개발자센터](https://developers.yes24.com) → API 키 재발급
+2. `printf 'y\n' | npx --yes supabase secrets set YES24_API_KEY=<새 키>`
 3. `aladin-search` 재배포:
    ```powershell
    printf 'y\n' | npx --yes supabase functions deploy aladin-search
