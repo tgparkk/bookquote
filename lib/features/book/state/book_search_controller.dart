@@ -3,7 +3,7 @@
 // `bookSearchQueryProvider`로 외부에서 검색어를 set하면
 // `bookSearchProvider(query)`가 결과를 비동기로 노출한다.
 // 캐시 전략:
-//   1) public.books에서 title/author ilike 사전 조회 (알라딘 절감)
+//   1) public.books에서 title/author ilike 사전 조회 (외부 API 호출 절감)
 //   2) 결과가 부족하면 Edge Function `aladin-search` 호출
 //   3) Riverpod 자동 캐시 (같은 query 재진입 시 재호출 X — autoDispose 사용)
 // 페이지네이션은 `bookSearchPagedProvider((query, page))` family로 분리.
@@ -104,10 +104,10 @@ class BookSearchResult {
   /// 이미 `public.books`에 있는 책 (탭 시 즉시 상세로 이동 가능).
   final List<Book> cached;
 
-  /// 알라딘에서 새로 가져온 책 (탭 시 upsert 후 상세로 이동).
+  /// 검색 공급자(YES24)에서 새로 가져온 책 (탭 시 upsert 후 상세로 이동).
   final List<AladinBookDto> fresh;
 
-  /// 알라딘 전체 결과 수 (페이지네이션 안내용).
+  /// 검색 공급자 전체 결과 수 (페이지네이션 안내용).
   final int totalRemote;
 
   bool get isEmpty => cached.isEmpty && fresh.isEmpty;

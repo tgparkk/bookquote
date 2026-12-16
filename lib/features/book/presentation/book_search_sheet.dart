@@ -196,7 +196,7 @@ class _Results extends StatelessWidget {
             _CachedRow(book: b, onTap: () => onPick(_PickInput.cached(b))),
         ],
         if (result.fresh.isNotEmpty) ...[
-          const _SectionLabel('알라딘 검색 결과'),
+          const _SectionLabel('YES24 검색 결과'),
           for (final dto in result.fresh)
             _FreshRow(dto: dto, onTap: () => onPick(_PickInput.fresh(dto))),
         ],

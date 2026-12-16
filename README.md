@@ -22,7 +22,7 @@ cp .env.json.example .env.json
 ```
 
 필요한 키:
-- `ALADIN_TTB_KEY` — 알라딘 OpenAPI TTB 키 ([발급](https://www.aladin.co.kr/ttb/wblog_manage.aspx), 5,000건/일)
+- `ALADIN_TTB_KEY` — 레거시(알라딘 OpenAPI는 2026-10-30 종료). 앱 부팅 점검용으로만 남아 있고 책 검색엔 안 쓰인다
 - `SUPABASE_URL` — Supabase 프로젝트 URL
 - `SUPABASE_ANON_KEY` — Supabase anon public 키 (RLS로 보호)
 
@@ -42,23 +42,27 @@ cp .env.json.example .env.json
 
 #### 3-2. Edge Function 배포
 
-`supabase/functions/aladin-search/`가 알라딘 OpenAPI 호출을 프록시한다 (클라이언트
-키 노출 회피 + 5,000건/일 한도 보호). 배포 두 가지 방법:
+`supabase/functions/aladin-search/`가 YES24 Open API 호출을 프록시한다 (클라이언트
+키 노출 회피 + 초당 5회·일 5,000회 한도 보호). 함수 이름은 레거시 — 알라딘 OpenAPI가
+2026-10-30 종료돼 공급자를 YES24로 바꿨고, 구버전 앱 호환을 위해 이름·응답 형식은 유지한다.
+키 발급: [예스24 개발자센터](https://developers.yes24.com). 배포 두 가지 방법:
 
 **Supabase CLI** (권장):
 ```sh
 supabase login
 supabase link --project-ref ndbvptxwznogcuuumzzh
-supabase secrets set ALADIN_TTB_KEY=<TTB키>
+supabase secrets set YES24_API_KEY=<YES24 API 키>
 supabase functions deploy aladin-search
 ```
 
 **Dashboard** (CLI 없을 때):
 1. Edge Functions 메뉴 > **Create function** > 이름 `aladin-search`
-2. `supabase/functions/aladin-search/index.ts`와 `_shared/aladin.ts`,
+2. `supabase/functions/aladin-search/index.ts`와 `_shared/yes24.ts`,
    `_shared/cors.ts` 내용 그대로 붙여넣기
-3. **Settings > Secrets**에서 `ALADIN_TTB_KEY` 추가
+3. **Settings > Secrets**에서 `YES24_API_KEY` 추가
 4. Deploy
+
+YES24 클라이언트 단위 테스트: `npx --yes deno test supabase/functions/_shared/yes24_test.ts`
 
 #### 3-3. Auth 설정
 

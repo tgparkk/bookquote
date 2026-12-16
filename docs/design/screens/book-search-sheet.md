@@ -3,7 +3,7 @@
 > 그룹 3. 입력 근거: `lib/features/book/presentation/book_search_sheet.dart`, `lib/features/book/state/book_search_controller.dart`, `lib/features/book/data/book_repository.dart`, `supabase/functions/aladin-search/`(코드 기준), `competitor-screen-analysis §5.8`. **모달 시트** — 서재 FAB·인용구 입력 화면에서 호출, `Future<Book?>` 반환.
 
 ## 1. 목적 / 진입·이탈
-- **목적**: 알라딘 API 검색 + 로컬 캐시(`public.books`)에서 책을 찾아 선택 → `public.books`에 영속화(upsert)하고 그 `Book`을 반환. (서재 등록 = `user_books` INSERT는 호출자 책임 — 시트는 카탈로그 upsert만.)
+- **목적**: 도서 API 검색(YES24 — 알라딘 OpenAPI는 2026-10-30 종료) + 로컬 캐시(`public.books`)에서 책을 찾아 선택 → `public.books`에 영속화(upsert)하고 그 `Book`을 반환. (서재 등록 = `user_books` INSERT는 호출자 책임 — 시트는 카탈로그 upsert만.)
 - **호출**: `showBookSearchSheet(context) → Future<Book?>` (취소 시 null, 선택 시 영속화된 `Book`). `showModalBottomSheet<Book>(isScrollControlled: true, useSafeArea: true, backgroundColor: secondary100, shape: top radius xl)`, 높이 = 화면 90%.
 - **진입**: 서재 `library_screen`의 FAB "책 추가" / 인용구 입력 `/quote/new`의 "＋ 책 연결"·"변경 ▸". **이탈**: 책 선택 → `Navigator.pop(book)` / dismiss(드래그 다운·바깥 탭·뒤로) → `Navigator.pop(null)`.
 
@@ -17,7 +17,7 @@
 │  내 서재 카탈로그                          │  cached 섹션 (findCachedByQuery, ilike, limit 5)
 │  ┌──┐ 미드나잇 라이브러리 · 매트 헤이그   │  _CachedRow
 │  └──┘                                    │
-│  알라딘 검색 결과                          │  fresh 섹션 (searchBooks Edge Function,
+│  YES24 검색 결과                           │  fresh 섹션 (searchBooks Edge Function,
 │  ┌──┐ 미드나잇 라이브러리 (개정판) · …    │  같은 isbn13은 캐시 우선)
 │  └──┘ …                                  │  _FreshRow
 └─────────────────────────────────────────┘
@@ -42,12 +42,12 @@
 | 오프라인 | `connectivity_plus` 미연동 — `searchBooks`가 `UPSTREAM`으로 rethrow → `bookSearchProvider` 전체 error → **cached 책도 안 보임** | 중간 (개선) |
 
 ## 4. 인터랙션
-- 입력 → 400ms 디바운스 → 검색. 결과 = "내 서재 카탈로그"(cached) + "알라딘 검색 결과"(fresh) 두 섹션. 행 탭 → `_onPick` → upsert(fresh면) → `pop(book)`. dismiss = `pop(null)`. `_saving` 중엔 입력·탭 비활성(오버레이).
+- 입력 → 400ms 디바운스 → 검색. 결과 = "내 서재 카탈로그"(cached) + "YES24 검색 결과"(fresh) 두 섹션. 행 탭 → `_onPick` → upsert(fresh면) → `pop(book)`. dismiss = `pop(null)`. `_saving` 중엔 입력·탭 비활성(오버레이).
 - (개선) ISBN 13자리 패턴(`^97[89]\d{10}$` 또는 `^\d{10,13}$`) 입력 시 → `lookupByIsbn` 우선 호출(현재는 일반 `searchBooks`로만).
 - (개선) `_saving` 중 시트 닫기(뒤로/드래그 다운) 차단 — `PopScope`로 진행 중 upsert orphan 방지.
 
 ## 5. 토큰 매핑
-- 시트 `AppTheme.bottomSheetTheme`(`secondary100` 배경, 상단 `AppRadius.xl`, backdrop) · `_DragHandle` `primary200` 36×4 · TextField `AppTheme.inputDecorationTheme`(filled, hint `primary400`, 포커스 `accent500`) · 섹션 헤더 ("내 서재 카탈로그"/"알라딘 검색 결과") `AppFonts.ui` w600 `AppFontSize.sm`(13) `primary500` · `_CachedRow`/`_FreshRow` = `BookCover` + 제목 `AppFontSize.base`(15) `primary800` + 저자·메타(판형·출판일) `AppFontSize.xxs`(9) `primary400` · `_EmptyState`/`_ErrorView` `primary400` (개선: + [ISBN 등록]/[직접 등록]/[다시 시도] `accent500` 텍스트 버튼) · `_saving` 오버레이 `Color(0x66000000)` + `CircularProgressIndicator(accent500)` · SnackBar `AppTheme.snackBarTheme`.
+- 시트 `AppTheme.bottomSheetTheme`(`secondary100` 배경, 상단 `AppRadius.xl`, backdrop) · `_DragHandle` `primary200` 36×4 · TextField `AppTheme.inputDecorationTheme`(filled, hint `primary400`, 포커스 `accent500`) · 섹션 헤더 ("내 서재 카탈로그"/"YES24 검색 결과") `AppFonts.ui` w600 `AppFontSize.sm`(13) `primary500` · `_CachedRow`/`_FreshRow` = `BookCover` + 제목 `AppFontSize.base`(15) `primary800` + 저자·메타(판형·출판일) `AppFontSize.xxs`(9) `primary400` · `_EmptyState`/`_ErrorView` `primary400` (개선: + [ISBN 등록]/[직접 등록]/[다시 시도] `accent500` 텍스트 버튼) · `_saving` 오버레이 `Color(0x66000000)` + `CircularProgressIndicator(accent500)` · SnackBar `AppTheme.snackBarTheme`.
 
 ## 6. 재사용 / 신규
 - 재사용: `bookSearchProvider`/`bookSearchQueryProvider`(`book_search_controller.dart`), `book_repository.findCachedByQuery`/`searchBooks`/`upsertBook`/`lookupByIsbn`/`getByIsbn`, `BookCover`, `_DragHandle`(이 파일 내), `tokens.dart`, `aladin-search` Edge Function. 신규(개선): `showBookSearchSheet(context, {bool suppressAddedToast = false})` 옵션, `_EmptyState`에 [ISBN으로 등록]/[직접 입력해서 등록] 버튼(→ `lookupByIsbn` / 최소 필드 `manual` book 생성), ISBN 패턴 감지 → lookup 분기, `_ErrorView`에 [다시 시도], `PopScope`(`_saving` 중 닫기 차단), `connectivity_plus` 연동(오프라인 = cached만 + "직접 입력").
