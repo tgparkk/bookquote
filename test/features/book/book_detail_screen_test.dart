@@ -1,6 +1,7 @@
 import 'package:bookquote/features/book/book_detail_screen.dart';
 import 'package:bookquote/features/book/domain/book.dart';
 import 'package:bookquote/features/book/domain/reading_dates.dart';
+import 'package:bookquote/features/book/presentation/widgets/book_header.dart';
 import 'package:bookquote/features/book/state/book_providers.dart';
 import 'package:bookquote/features/follow/state/follow_providers.dart';
 import 'package:bookquote/features/profile/domain/profile.dart';
@@ -408,6 +409,54 @@ void main() {
       await pump(tester, from: 'share');
       expect(find.textContaining('누군가 이 책의 한 줄을 보냈어요'), findsOneWidget);
       expect(find.widgetWithText(TextButton, '이 사람 서재 보기'), findsNothing);
+    });
+  });
+
+  group('YES24 Open API 약관 — 출처 표기 + 상품 링크', () {
+    testWidgets('YES24 출처 책 → [YES24] 구매처 버튼 + "도서 정보 제공: YES24"', (tester) async {
+      const book = Book(
+        id: 'b1',
+        isbn13: '9788936434595',
+        title: '채식주의자',
+        source: 'yes24',
+        sourceId: '108422348',
+      );
+      await pump(tester, book: book);
+
+      expect(find.text('YES24'), findsOneWidget);
+      expect(find.text('도서 정보 제공: YES24'), findsOneWidget);
+    });
+
+    testWidgets('좁은 화면(360dp)에서도 구매처 3버튼이 넘치지 않음', (tester) async {
+      tester.view.physicalSize = const Size(360, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: const PurchaseLinksRow(
+                isbn13: '9788936434595',
+                source: 'yes24',
+                sourceId: '108422348',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(OutlinedButton), findsNWidgets(3));
+    });
+
+    testWidgets('알라딘 시절 책 → [YES24] 버튼은 있지만 출처 표기는 없음', (tester) async {
+      await pump(tester); // _book: source 기본값 'aladin'
+
+      expect(find.text('YES24'), findsOneWidget);
+      expect(find.text('도서 정보 제공: YES24'), findsNothing);
     });
   });
 }

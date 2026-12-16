@@ -9,7 +9,7 @@ import '../../../../core/theme/app_semantic_colors.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../../card_editor/presentation/widgets/share_sheet.dart'
-    show buildAladinSearchUrl, buildBookPurchaseUrl;
+    show buildAladinSearchUrl, buildBookPurchaseUrl, buildYes24Url;
 import '../../domain/book.dart';
 import 'book_cover.dart';
 import 'book_rating_block.dart';
@@ -159,10 +159,21 @@ class BookInfoGrid extends ConsumerWidget {
 /// PR10: 책 상세 구매처 chip 행 — 교보문고 + 알라딘 ISBN 검색 URL로 외부 브라우저.
 /// V1.0에선 제휴 ID/UTM 없이 plain 검색 링크. 출시 후 가입해 파라미터만 덧붙이는
 /// 비차단 항목 (백로그). 직접 입력 책(isbn13 없음)은 호출자가 미노출 가드.
+///
+/// 2026-12: YES24 추가 — 책 메타 공급자가 YES24라 약관상 상품 상세 링크 필수.
 class PurchaseLinksRow extends StatelessWidget {
-  const PurchaseLinksRow({super.key, required this.isbn13});
+  const PurchaseLinksRow({
+    super.key,
+    required this.isbn13,
+    this.source,
+    this.sourceId,
+  });
 
   final String isbn13;
+
+  /// `books.source` / `books.source_id` — YES24 출처면 상품 상세로 바로 연결.
+  final String? source;
+  final String? sourceId;
 
   Future<void> _open(BuildContext context, String? url, String name) async {
     if (url == null) return;
@@ -179,36 +190,30 @@ class PurchaseLinksRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final kyobo = buildBookPurchaseUrl(isbn13);
     final aladin = buildAladinSearchUrl(isbn13);
+    final yes24 =
+        buildYes24Url(isbn13: isbn13, source: source, sourceId: sourceId);
     final colors = context.colors;
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: colors.onSurfaceMuted,              // primary700 → onSurfaceMuted
+      side: BorderSide(color: colors.border, width: 1.5), // primary200 → border, const 제거
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
+    );
+    Widget store(String? url, String name, IconData icon) => Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _open(context, url, name),
+            icon: Icon(icon, size: 16),
+            label: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            style: style,
+          ),
+        );
     return Row(
       children: <Widget>[
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () => _open(context, kyobo, '교보문고'),
-            icon: const Icon(Icons.menu_book_outlined, size: 16),
-            label: const Text('교보문고'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.onSurfaceMuted,              // primary700 → onSurfaceMuted
-              side: BorderSide(color: colors.border, width: 1.5), // primary200 → border, const 제거
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
-            ),
-          ),
-        ),
+        store(yes24, 'YES24', Icons.storefront_outlined),
         const SizedBox(width: AppSpacing.s2),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () => _open(context, aladin, '알라딘'),
-            icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-            label: const Text('알라딘'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.onSurfaceMuted,              // primary700 → onSurfaceMuted
-              side: BorderSide(color: colors.border, width: 1.5), // primary200 → border, const 제거
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
-            ),
-          ),
-        ),
+        store(kyobo, '교보문고', Icons.menu_book_outlined),
+        const SizedBox(width: AppSpacing.s2),
+        store(aladin, '알라딘', Icons.shopping_bag_outlined),
       ],
     );
   }

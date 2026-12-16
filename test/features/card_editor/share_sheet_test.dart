@@ -79,6 +79,27 @@ void main() {
     });
   });
 
+  group('buildYes24Url (YES24 Open API 약관 — 상품 상세 링크)', () {
+    test('YES24 출처 책 → 상품 상세 페이지 (source_id = YES24 itemId)', () {
+      expect(
+        buildYes24Url(isbn13: '9788936434595', source: 'yes24', sourceId: '108422348'),
+        'https://www.yes24.com/product/goods/108422348',
+      );
+    });
+
+    test('다른 출처(알라딘 시절) 책·itemId 없음 → ISBN 검색 URL', () {
+      const search =
+          'https://www.yes24.com/product/search?domain=BOOK&query=9791191056556';
+      expect(buildYes24Url(isbn13: '9791191056556', source: 'aladin', sourceId: '12345'), search);
+      expect(buildYes24Url(isbn13: '9791191056556', source: 'yes24', sourceId: null), search);
+      expect(buildYes24Url(isbn13: '9791191056556', source: 'yes24', sourceId: 'abc'), search);
+    });
+
+    test('ISBN도 YES24 itemId도 없으면 null', () {
+      expect(buildYes24Url(isbn13: '  ', source: 'aladin', sourceId: null), isNull);
+    });
+  });
+
   group('buildShareLandingLink (https 랜딩 — 미설치자 클릭 가능)', () {
     test('bookId → GitHub Pages 랜딩 URL (from=share 포함)', () {
       expect(

@@ -111,6 +111,14 @@ Deno.test("mapItem: ISBN13과 맞지 않는 ISBN10은 버림 (isbn10 UNIQUE 충�
   assertEquals(mapItem({ ...fullItem, isbn10: "89-6626-095-0" })?.isbn10, "8966260950");
 });
 
+Deno.test("mapItem: YES24 표지는 XL(791×1200)로 — 기본 L(263×400)은 공유 카드에 흐림", () => {
+  const cover = (c: string) => mapItem({ ...fullItem, cover: c })?.coverUrl;
+  assertEquals(cover("https://image.yes24.com/goods/108422348/L"), "https://image.yes24.com/goods/108422348/XL");
+  assertEquals(cover("https://image.yes24.com/goods/108422348/M"), "https://image.yes24.com/goods/108422348/XL");
+  assertEquals(cover("https://image.yes24.com/goods/108422348/XL"), "https://image.yes24.com/goods/108422348/XL");
+  assertEquals(cover("https://other.example.com/a/L"), "https://other.example.com/a/L");
+});
+
 Deno.test("mapItem: 프로토콜 생략 표지 URL은 https로", () => {
   assertEquals(
     mapItem({ ...fullItem, cover: "//image.yes24.com/goods/1/XL" })?.coverUrl,
@@ -223,6 +231,9 @@ Deno.test("searchYes24: 성공 — 요청 파라미터·헤더와 결과 매핑"
   assertEquals(url.origin + url.pathname, "https://apis.yes24.com/v1/goods/itemList");
   assertEquals(url.searchParams.get("query"), "클린 코드");
   assertEquals(url.searchParams.get("category"), "BOOK");
+  // 인기도순 — 실제 API 비교(2026-12-17)에서 정확도순(RELATION)은 "데미안"에 악보집,
+  // "해리 포터"에 파생서가 먼저 나와 품질이 떨어졌다.
+  assertEquals(url.searchParams.get("sort"), "DEFAULT");
   assertEquals(url.searchParams.get("page"), "2");
   assertEquals(url.searchParams.get("pageSize"), "10");
   assertEquals(url.searchParams.get("detail"), "Y");
