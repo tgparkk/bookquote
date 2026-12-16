@@ -61,6 +61,10 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # 고정: 3.50.x는 flutter_test가 test_api 0.7.14를 요구해 freezed ^3.2.5 +
+          # riverpod_generator ^4.0.3 조합과 pub get 단계에서 충돌한다(2026-12-17 확인).
+          # 3.47.7 = v1.5.1(2026-10-10) 빌드가 성공한 버전. 올리려면 freezed 4.x 이전이 먼저.
+          flutter-version: 3.47.7
           cache: true
 
       - name: Decode .env.json
