@@ -88,6 +88,25 @@ String? buildAladinSearchUrl(String? isbn13) {
       '?SearchTarget=All&SearchWord=${Uri.encodeQueryComponent(v)}';
 }
 
+/// YES24 링크. 책 검색 공급자가 YES24(2026-12 알라딘 OpenAPI 종료 후)라, 그 API로
+/// 받은 책은 Open API 약관(제6조③)대로 YES24 **상품 상세 페이지**로 연결해야 한다 —
+/// `source == 'yes24'`면 `sourceId`(= YES24 itemId)로 상세 URL. 그 외(알라딘 시절 책·
+/// itemId 없음)는 ISBN 검색 결과로. 둘 다 없으면 null.
+String? buildYes24Url({
+  required String? isbn13,
+  required String? source,
+  required String? sourceId,
+}) {
+  final id = sourceId?.trim() ?? '';
+  if (source == 'yes24' && RegExp(r'^\d+$').hasMatch(id)) {
+    return 'https://www.yes24.com/product/goods/$id';
+  }
+  final v = isbn13?.trim() ?? '';
+  if (v.isEmpty) return null;
+  return 'https://www.yes24.com/product/search'
+      '?domain=BOOK&query=${Uri.encodeQueryComponent(v)}';
+}
+
 /// 공유 메시지 본문 — 책 출처(제목·저자·페이지) + 랜딩 링크(K-factor) + 구매 링크
 /// 순서로 조립. PR12 (2026-05-28)에서 출처 라인 추가 — 카드 이미지엔 박혀 있어도
 /// 텍스트 공유에선 빠져 받는 쪽이 인용 출처를 모르던 문제 해소.

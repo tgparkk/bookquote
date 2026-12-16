@@ -142,10 +142,24 @@ class _BookBody extends ConsumerWidget {
         // 페이지 칸은 미수집 시 입력 BottomSheet로 열림.
         const SizedBox(height: AppSpacing.s8),
         BookInfoGrid(book: book),
-        // PR10 (2026-05-28): ISBN 있을 때만 구매처 chip 2종. 직접 입력 책은 미노출.
+        // PR10 (2026-05-28): ISBN 있을 때만 구매처 chip. 직접 입력 책은 미노출.
+        // 2026-12: YES24 추가 + YES24 출처 책은 "도서 정보 제공: YES24" 표기 —
+        // YES24 Open API 약관(제6조③): 데이터를 보여 주는 화면에 출처 + 상품 링크.
         if (book.isbn13.trim().isNotEmpty) ...[
           const SizedBox(height: AppSpacing.s3),
-          PurchaseLinksRow(isbn13: book.isbn13),
+          PurchaseLinksRow(
+            isbn13: book.isbn13,
+            source: book.source,
+            sourceId: book.sourceId,
+          ),
+          if (book.source == 'yes24') ...[
+            const SizedBox(height: AppSpacing.s2),
+            Text(
+              '도서 정보 제공: YES24',
+              style: textTheme.bodySmall
+                  ?.copyWith(color: context.colors.onSurfaceSubtle),
+            ),
+          ],
         ],
         // 설명 — 점진적 공개
         if (description != null && description.isNotEmpty) ...[

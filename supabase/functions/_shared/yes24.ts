@@ -97,7 +97,9 @@ export async function searchYes24(
   const params = new URLSearchParams({
     query: opts.query,
     category: "BOOK", // 국내도서 (알라딘 SearchTarget=Book과 같은 범위)
-    sort: "RELATION", // 정확도순 (알라딘 기본 Sort=Accuracy와 같은 기준)
+    // 인기도순. 정확도순(RELATION)은 실제 비교(2026-12-17)에서 "데미안"에 악보집,
+    // "해리 포터"에 파생서가 먼저 나와 사람이 찾는 책이 밀렸다.
+    sort: "DEFAULT",
     page: String(opts.page),
     pageSize: String(opts.size),
     // detail=Y: pages(쪽수)·contentDetail(책 소개) 포함 — 등록 직후 두께 시각화용
@@ -265,9 +267,12 @@ function pickCategory(v: string | null | undefined): string | undefined {
 function normalizeCoverUrl(v: string | null | undefined): string | undefined {
   const url = nonEmpty(v);
   if (!url) return undefined;
-  if (url.startsWith("//")) return `https:${url}`;
+  let https = url;
+  if (https.startsWith("//")) https = `https:${https}`;
   // Android는 기본적으로 cleartext(http) 이미지를 막는다.
-  return url.startsWith("http://") ? `https://${url.slice("http://".length)}` : url;
+  else if (https.startsWith("http://")) https = `https://${https.slice("http://".length)}`;
+  // YES24 기본 표지 L은 263×400 — 공유 카드(512px 리사이즈)에 흐려서 XL(791×1200)로.
+  return https.replace(/^(https:\/\/image\.yes24\.com\/goods\/\d+)\/(?:S|M|L)$/, "$1/XL");
 }
 
 function pickDescription(detail: Yes24RawItem["contentDetail"]): string | undefined {
