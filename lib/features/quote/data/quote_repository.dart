@@ -375,6 +375,35 @@ class QuoteRepository {
     }
   }
 
+  /// 독서 결산용 — `[from, to)` 기간 내 인용구의 책·저장 시각만. 본문은 받지 않는다
+  /// (잠긴 인용구도 개수에 포함). 비로그인이면 빈 목록.
+  /// 반환 타입은 `wrapped`의 `QuoteStamp`와 같은 레코드(의존 방향을 quote → wrapped로
+  /// 만들지 않으려고 typedef 대신 레코드를 그대로 쓴다).
+  Future<List<({String? bookId, DateTime createdAt})>> listMyQuoteStamps({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return const [];
+    try {
+      final rows = await _client
+          .from(_table)
+          .select('book_id, created_at')
+          .eq('user_id', uid)
+          .gte('created_at', from.toUtc().toIso8601String())
+          .lt('created_at', to.toUtc().toIso8601String());
+      return [
+        for (final r in rows)
+          (
+            bookId: r['book_id'] as String?,
+            createdAt: DateTime.parse(r['created_at'] as String),
+          ),
+      ];
+    } on PostgrestException catch (e) {
+      throw QuoteRepositoryException('FETCH_FAILED', e.message);
+    }
+  }
+
   /// 내 인용구 목록. cursor-after(`(created_at, id)` desc), 기본 15개 (offset 금지).
   /// [bookId] 지정 시 그 책 것만, [moods]가 비어있지 않으면 그 무드 중 하나라도 가진 것만.
   Future<List<Quote>> listMyQuotes({

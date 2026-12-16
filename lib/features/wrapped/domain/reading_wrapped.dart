@@ -116,8 +116,9 @@ WrappedStats computeWrapped({
     if (id == null) continue;
     counts[id] = (counts[id] ?? 0) + 1;
     final prev = lastQuotedAt[id];
-    if (prev == null || q.createdAt.isAfter(prev))
+    if (prev == null || q.createdAt.isAfter(prev)) {
       lastQuotedAt[id] = q.createdAt;
+    }
   }
   String? topId;
   for (final id in counts.keys) {
