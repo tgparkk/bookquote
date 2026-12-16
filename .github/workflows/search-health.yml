@@ -1,0 +1,53 @@
+name: Book search health
+
+# 책 검색(Edge Function `aladin-search` → YES24 Open API)이 실제로 결과를 돌려주는지 매일 확인.
+# 2026-10-30 알라딘 OpenAPI 종료로 검색이 7주간 고장 났는데 아무도 몰랐던 일의 재발 방지
+# (DECISIONS 2026-12-17). 실패하면 GitHub이 실패 메일을 보낸다 — 예약 실행 알림은
+# 이 파일의 cron을 마지막으로 바꾼 사람에게 간다.
+#
+# 키: release 워크플로와 같은 ENV_JSON_BASE64(.env.json)에서 SUPABASE_URL·SUPABASE_ANON_KEY를
+# 꺼내 쓴다(앱에 이미 들어 있는 공개 키). YES24 키는 서버 시크릿이라 여기 없다.
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # 매일 09:00 KST
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/search-health.yml
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Search a known book
+        env:
+          ENV_JSON_BASE64: ${{ secrets.ENV_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          env_json="$(echo "$ENV_JSON_BASE64" | base64 -d)"
+          url="$(jq -r '.SUPABASE_URL' <<<"$env_json")"
+          key="$(jq -r '.SUPABASE_ANON_KEY' <<<"$env_json")"
+          echo "::add-mask::$key"
+          if [ -z "$url" ] || [ "$url" = null ] || [ -z "$key" ] || [ "$key" = null ]; then
+            echo "::error::ENV_JSON_BASE64에 SUPABASE_URL/SUPABASE_ANON_KEY가 없습니다"; exit 1
+          fi
+
+          body="$(curl -sS --max-time 30 -w '\n%{http_code}' -X POST "$url/functions/v1/aladin-search" \
+            -H "Authorization: Bearer $key" -H "apikey: $key" -H 'Content-Type: application/json' \
+            --data '{"mode":"search","query":"채식주의자","size":5}')"
+          status="$(tail -n1 <<<"$body")"
+          json="$(sed '$d' <<<"$body")"
+
+          count="$(jq '.items | length' <<<"$json" 2>/dev/null || echo 0)"
+          echo "HTTP $status · items $count"
+          echo "### 책 검색 헬스체크: HTTP $status · 결과 $count건" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" != "200" ] || [ "$count" -lt 1 ]; then
+            echo "::error::책 검색이 결과를 돌려주지 않습니다 (HTTP $status)"
+            jq -c '.error // .' <<<"$json" 2>/dev/null | head -c 500 || true
+            exit 1
+          fi
