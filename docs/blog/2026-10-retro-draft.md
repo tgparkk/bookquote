@@ -2,6 +2,7 @@
 layout: post
 title: "책 기록 앱 책글귀 개발 과정"
 date: 2026-10-XX
+published: false  # 초안 — bookquote Pages(정책 페이지 사이트)에 올리지 않음. 날짜가 비어 있으면 Pages 빌드 전체가 실패함
 categories: book
 tags: [책글귀, 1인개발, 사이드프로젝트, Flutter, Supabase]
 comments: true
