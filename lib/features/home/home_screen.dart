@@ -38,6 +38,7 @@ import '../quote/presentation/widgets/outbox_banner.dart';
 import '../quote/presentation/widgets/recall_card.dart';
 import '../quote/state/quote_feed_provider.dart';
 import '../quote/state/quote_providers.dart';
+import '../wrapped/presentation/wrapped_entry.dart';
 import 'presentation/widgets/friend_search_cta.dart';
 import 'presentation/widgets/now_reading_row.dart';
 
@@ -237,6 +238,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       children: [
         // (구 PR29-I "최근 독자 후기" row는 '활동' 탭으로 이전 — 홈 중복 제거.)
         if (nowReading) const NowReadingRow(),
+        // 12/1~1/31 + 그 해 완독 1권 이상일 때만 — 독서 결산(2026-12-17).
+        const WrappedHomeBanner(),
         const RecallCard(),
         // PR18-B: 책 ≥1권이고 친구 0명일 때만 친구 찾기 CTA 노출
         // (책 0권일 땐 빈상태 CTA가 우선 — 진입점 마찰 해소, qa-tester 권고).

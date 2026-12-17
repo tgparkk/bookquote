@@ -24,6 +24,7 @@ import '../follow/state/follow_providers.dart';
 import '../profile/data/profile_repository.dart';
 import '../profile/presentation/profile_settings_tiles.dart';
 import '../quote/data/quote_outbox.dart';
+import '../wrapped/presentation/wrapped_entry.dart';
 import 'data/quote_export.dart';
 import 'state/me_providers.dart';
 
@@ -79,6 +80,8 @@ class MeScreen extends ConsumerWidget {
               count: ref.watch(myBookCountProvider),
               onTap: () => context.go('/library'),
             ),
+            // 12/1~1/31에만 — 독서 결산(2026-12-17).
+            const WrappedMeTile(),
             _ActionTile(
               icon: Icons.ios_share,
               title: 'Markdown으로 내보내기',

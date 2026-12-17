@@ -3,6 +3,7 @@ import 'package:bookquote/features/me/me_screen.dart';
 import 'package:bookquote/features/me/state/me_providers.dart';
 import 'package:bookquote/features/profile/data/profile_repository.dart';
 import 'package:bookquote/features/profile/domain/profile.dart';
+import 'package:bookquote/features/wrapped/state/wrapped_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,7 @@ void main() {
     required bool loggedIn,
     String? email,
     String? displayName,
+    DateTime? now,
   }) async {
     // 섹션이 많아 기본 600px 뷰포트엔 다 안 들어간다 — 한 화면에 담기게 키운다.
     tester.view.physicalSize = const Size(1000, 2800);
@@ -51,6 +53,9 @@ void main() {
         overrides: [
           meSessionInfoProvider
               .overrideWithValue((loggedIn: loggedIn, email: email)),
+          // 결산 타일(12/1~1/31)이 기존 단언에 끼지 않도록 기본은 시즌 밖.
+          wrappedClockProvider
+              .overrideWithValue(() => now ?? DateTime(2027, 2, 1)),
           myProfileProvider.overrideWith(
             (ref) => displayName == null
                 ? null
@@ -100,6 +105,16 @@ void main() {
     // 내 팔로잉 명단 진입 타일 (2026-05-21 매니저 회의 — V1.0)
     expect(find.text('내 친구'), findsOneWidget);
     expect(find.text('5명'), findsOneWidget);
+  });
+
+  testWidgets('결산 시즌(12월) + 로그인 → 내 데이터에 "2026 독서 결산" 타일', (tester) async {
+    await pumpMe(tester, loggedIn: true, now: DateTime(2026, 12, 17));
+    expect(find.text('2026 독서 결산'), findsOneWidget);
+  });
+
+  testWidgets('결산 시즌이어도 비로그인이면 타일 없음', (tester) async {
+    await pumpMe(tester, loggedIn: false, now: DateTime(2026, 12, 17));
+    expect(find.textContaining('독서 결산'), findsNothing);
   });
 
   testWidgets('카카오 로그인(이메일 없음) — 닉네임이 대표로 보이고 "이메일 없음"이 안 뜬다',
