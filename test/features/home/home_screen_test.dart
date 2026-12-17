@@ -5,6 +5,7 @@ import 'package:bookquote/features/home/home_screen.dart';
 import 'package:bookquote/features/library/presentation/book_views/_spine.dart';
 import 'package:bookquote/features/quote/domain/quote.dart';
 import 'package:bookquote/features/quote/state/quote_providers.dart';
+import 'package:bookquote/features/wrapped/state/wrapped_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // 결산 배너(12/1~1/31)가 실행 날짜에 따라 끼어들지 않게 시즌 밖으로 고정.
+          wrappedClockProvider.overrideWithValue(() => DateTime(2026, 9, 15)),
           myLibraryProvider.overrideWith((ref) async => [
                 for (final b in books)
                   (

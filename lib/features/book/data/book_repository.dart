@@ -15,12 +15,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/supabase/fetch_all_pages.dart';
 import '../../../core/supabase/supabase_init.dart';
 import '../domain/book.dart';
 import '../domain/library_entry.dart';
 import '../domain/reading_dates.dart';
 import '../domain/user_book_on_day.dart';
 import 'aladin_dto.dart';
+
+/// [BookRepository.listMyLibrary] 기본 상한(최근 담은 순).
+const int kMyLibraryListLimit = 500;
 
 class BookRepositoryException implements Exception {
   BookRepositoryException(this.code, this.message);
@@ -229,35 +233,65 @@ class BookRepository {
 
   /// 내 서재 목록 — 책 + 담은 시각·읽기 날짜·상태·별점. added_at desc.
   /// 서재 [책] 탭의 상태 필터 권수·정렬이 전체 기준이어야 해서 상한을 넉넉히
-  /// (구 50 → 500, 2026-09-26).
-  Future<List<LibraryEntry>> listMyLibrary({int limit = 500}) async {
+  /// (구 50 → 500, 2026-09-26). 꽉 차 있으면([kMyLibraryListLimit]권) 잘렸을 수 있다 —
+  /// 전체가 꼭 필요한 곳(결산)은 [listMyLibraryAll].
+  Future<List<LibraryEntry>> listMyLibrary({
+    int limit = kMyLibraryListLimit,
+  }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const [];
     try {
       final rows = await _client
           .from(_userBooksTable)
-          .select(
-            'added_at, started_at, finished_at, reading_status, rating, '
-            'book:books(*)',
-          )
+          .select(_libraryColumns)
           .eq('user_id', uid)
           .order('added_at', ascending: false)
           .limit(limit);
+      return [for (final r in rows) _libraryEntryFromRow(r)];
+    } on PostgrestException catch (e) {
+      throw BookRepositoryException('LIST_LIBRARY_FAILED', e.message);
+    }
+  }
+
+  /// 내 서재 전체 — 상한 없이 쪽 단위로 끝까지. 담은 순(오래된 것부터, 같으면 book_id).
+  /// 서재가 [kMyLibraryListLimit]권 이상인 드문 경우에만 쓴다(독서 결산).
+  /// 받는 사이 새로 담긴 책은 끝에 붙으므로 앞 쪽이 밀리지 않고, 그래도 겹치면 한 번만.
+  Future<List<LibraryEntry>> listMyLibraryAll() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return const [];
+    try {
+      final rows = await fetchAllPages(
+        (start, end) => _client
+            .from(_userBooksTable)
+            .select(_libraryColumns)
+            .eq('user_id', uid)
+            .order('added_at', ascending: true)
+            .order('book_id', ascending: true)
+            .range(start, end),
+      );
+      final seen = <String>{};
       return [
         for (final r in rows)
-          (
-            book: Book.fromJson(r['book'] as Map<String, dynamic>),
-            addedAt: DateTime.parse(r['added_at'] as String),
-            startedAt: parseReadingDate(r['started_at'] as String?),
-            finishedAt: parseReadingDate(r['finished_at'] as String?),
-            readingStatus: (r['reading_status'] as String?) ?? 'reading',
-            rating: (r['rating'] as num?)?.toInt(),
-          ),
+          if (seen.add((r['book'] as Map<String, dynamic>)['id'] as String))
+            _libraryEntryFromRow(r),
       ];
     } on PostgrestException catch (e) {
       throw BookRepositoryException('LIST_LIBRARY_FAILED', e.message);
     }
   }
+
+  static const _libraryColumns =
+      'added_at, started_at, finished_at, reading_status, rating, '
+      'book:books(*)';
+
+  static LibraryEntry _libraryEntryFromRow(Map<String, dynamic> r) => (
+    book: Book.fromJson(r['book'] as Map<String, dynamic>),
+    addedAt: DateTime.parse(r['added_at'] as String),
+    startedAt: parseReadingDate(r['started_at'] as String?),
+    finishedAt: parseReadingDate(r['finished_at'] as String?),
+    readingStatus: (r['reading_status'] as String?) ?? 'reading',
+    rating: (r['rating'] as num?)?.toInt(),
+  );
 
   /// 내 서재 책 권수. 비로그인이면 0. ('내 정보' 화면 요약용 — `listMyLibrary`는
   /// 상한이 있어 `.length`로는 부정확할 수 있으니 count 쿼리로.)

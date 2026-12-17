@@ -96,13 +96,27 @@ void main() {
       expect(find.textContaining('총 '), findsNothing);
     });
 
-    testWidgets('1권이어도 깨지지 않음', (tester) async {
+    testWidgets('1권이면 표지를 장 가운데에', (tester) async {
       await _pump(
         tester,
         _slide(WrappedSlide.covers, _stats(books: [_book(1, pages: 200)])),
       );
       expect(tester.takeException(), isNull);
       expect(find.byType(WrappedCoverTile), findsOneWidget);
+      final canvas = tester.getRect(find.byType(WrappedSlideCanvas));
+      final tile = tester.getRect(find.byType(WrappedCoverTile));
+      expect(tile.center.dx, moreOrLessEquals(canvas.center.dx, epsilon: 1));
+      // 세로도 격자 영역(제목 아래 ~ 총 쪽수 위) 한가운데.
+      final area = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(WrappedCoverTile),
+              matching: find.byType(Align),
+            )
+            .first,
+      );
+      expect(tile.center.dy, moreOrLessEquals(area.center.dy, epsilon: 1));
+      expect(area.height, greaterThan(tile.height + 100));
     });
   });
 
@@ -132,6 +146,17 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('올해 남긴 문장 12개'), findsOneWidget);
       expect(find.text('가장 많이 밑줄 그은 책'), findsOneWidget);
+    });
+
+    testWidgets('천 단위 쉼표', (tester) async {
+      final stats = _stats(
+        quoteCount: 1234,
+        mostQuotedBook: _book(7),
+        mostQuotedCount: 1001,
+      );
+      await _pump(tester, _slide(WrappedSlide.quotes, stats));
+      expect(find.text('올해 남긴 문장 1,234개'), findsOneWidget);
+      expect(find.text('1,001개 인용'), findsOneWidget);
     });
 
     testWidgets('책을 못 찾으면 개수만', (tester) async {

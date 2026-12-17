@@ -3,7 +3,10 @@
 // 미리보기(`PageView`)는 보이는 장만 그리므로, 캡처는 화면 밖 "캡처 무대"에 모든 장을
 // 1080×1920 그대로 그려 둔 `RepaintBoundary`에서 한다(전체 공유 = 무대의 장 전부).
 // 표지는 진입 때 미리 받아 두고(최대 15초 대기), 못 받은 표지는 제목 글자 칸으로 찍힌다.
+// 통계가 바뀌어(서재 갱신 등) 새로 보이게 된 표지는 그때 더 받는다.
 
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +15,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/theme/app_semantic_colors.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/ui/app_snackbar.dart';
+import '../../../core/ui/app_status_view.dart';
+import '../../book/state/book_providers.dart';
 import '../../book/domain/book.dart';
 import '../../card_editor/data/card_renderer.dart';
 import '../../card_editor/data/share_service.dart' show CardShareException;
@@ -53,7 +58,12 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
   };
   int _index = 0;
   bool _sharing = false;
-  bool _precacheStarted = false;
+
+  /// 지금 공유 중인 것이 [전체 공유]인지 — 진행 표시를 누른 버튼 자리에 띄운다.
+  bool _sharingAll = false;
+
+  /// 미리 받기를 시작한 표지 URL — 같은 표지는 다시 받지 않는다.
+  final _precachedUrls = <String>{};
   Future<void>? _covers;
 
   @override
@@ -62,23 +72,39 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
     super.dispose();
   }
 
-  /// 격자에 보이는 표지(+ 가장 많이 인용한 책)를 한 번만 미리 받기 시작한다.
-  void _startCoverPrecache(WrappedStats stats) {
-    if (_precacheStarted) return;
-    _precacheStarted = true;
-    final urls = wrappedPrecacheUrls(stats);
+  /// 격자에 보이는 표지(+ 가장 많이 인용한 책) 중 아직 안 받은 것을 미리 받기 시작한다.
+  /// 공유는 지금까지 시작한 것 전부를 기다린다([_covers]).
+  void _precacheCovers(WrappedStats stats) {
+    final fresh = wrappedPrecacheUrls(stats).difference(_precachedUrls);
+    if (fresh.isEmpty) return;
+    _precachedUrls.addAll(fresh);
     // build 중에 precacheImage(context)를 부르지 않도록 다음 프레임에 시작.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final earlier = _covers;
       _covers = Future.wait<void>([
-        for (final u in urls) precacheCardImages(context, u),
+        ?earlier,
+        for (final u in fresh) precacheCardImages(context, u),
       ]);
     });
   }
 
-  Future<void> _share(WrappedStats stats, List<WrappedSlide> slides) async {
+  void _retry() {
+    // 서재 조회가 실패했으면 그것부터 다시 — 결산은 그 결과를 기다린다.
+    ref.invalidate(myLibraryProvider);
+    ref.invalidate(wrappedStatsProvider);
+  }
+
+  Future<void> _share(
+    WrappedStats stats,
+    List<WrappedSlide> slides, {
+    required bool all,
+  }) async {
     if (_sharing) return;
-    setState(() => _sharing = true);
+    setState(() {
+      _sharing = true;
+      _sharingAll = all;
+    });
     try {
       await (_covers ?? Future<void>.value()).timeout(
         kWrappedCoverWait,
@@ -103,6 +129,11 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
       if (mounted) showAppSnackBar(context, '이미지를 만들지 못했어요. 다시 시도해 주세요.');
     } on CardShareException catch (e) {
       if (mounted) showAppSnackBar(context, e.message);
+    } catch (e, st) {
+      // 예상 못 한 오류도 사용자에겐 알리고, 진단은 Crashlytics에 non-fatal로
+      // (FlutterError.onError는 fatal로 기록해 크래시 없는 비율을 깎는다).
+      if (mounted) showAppSnackBar(context, '공유하지 못했어요. 다시 시도해 주세요.');
+      _recordNonFatal(e, st);
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -120,19 +151,32 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
       appBar: AppBar(
         title: Text('$year 독서 결산'),
         actions: <Widget>[
-          if (stats != null && slides.isNotEmpty)
+          if (stats != null && slides.isNotEmpty && !statsAsync.hasError)
             TextButton(
-              onPressed: _sharing ? null : () => _share(stats, slides),
-              child: const Text('전체 공유'),
+              onPressed: _sharing
+                  ? null
+                  : () => _share(stats, slides, all: true),
+              child: _sharing && _sharingAll
+                  ? const _SharingSpinner()
+                  : const Text('전체 공유'),
             ),
         ],
       ),
       body: statsAsync.when(
+        // 서재가 바뀌어 다시 계산하는 동안엔 보던 결산을 그대로 — 캡처 무대가 사라지면
+        // 진행 중인 공유가 실패한다.
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('결산을 불러오지 못했어요.')),
+        error: (_, _) => AppStatusView(
+          subtitle: '결산을 불러오지 못했어요.',
+          gapBeforeActions: AppSpacing.s3,
+          actions: <Widget>[
+            OutlinedButton(onPressed: _retry, child: const Text('다시 시도')),
+          ],
+        ),
         data: (stats) {
           if (stats.slides.isEmpty) return const _EmptyView();
-          _startCoverPrecache(stats);
+          _precacheCovers(stats);
           return _body(stats, displayName);
         },
       ),
@@ -197,12 +241,9 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
                   ? null
                   : () => _share(stats, [
                       slides[_index.clamp(0, slides.length - 1)],
-                    ]),
-              icon: _sharing
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                    ], all: false),
+              icon: _sharing && !_sharingAll
+                  ? const _SharingSpinner()
                   : const Icon(Icons.ios_share, size: 18),
               label: const Text('이 장 공유하기'),
             ),
@@ -219,6 +260,27 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
       ],
     );
   }
+}
+
+/// 처리한 오류를 Crashlytics에 non-fatal로. Firebase가 없으면(웹·테스트) 조용히 넘어간다.
+void _recordNonFatal(Object error, StackTrace stack) {
+  if (kIsWeb) return;
+  try {
+    FirebaseCrashlytics.instance
+        .recordError(error, stack, reason: 'wrapped share', fatal: false)
+        .ignore();
+  } catch (_) {}
+}
+
+/// 공유 중 표시 — 누른 버튼 자리에 작게.
+class _SharingSpinner extends StatelessWidget {
+  const _SharingSpinner();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 16,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
 }
 
 /// 페이지 점(● ○ ○).

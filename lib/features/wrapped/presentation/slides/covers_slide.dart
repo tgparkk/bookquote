@@ -67,18 +67,23 @@ class CoversSlide extends StatelessWidget {
                 h = maxH;
                 w = h / ratio;
               }
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: <Widget>[
-                  for (final b in shown)
-                    GestureDetector(
-                      onTap: onBookTap == null ? null : () => onBookTap!(b),
-                      child: WrappedCoverTile(book: b, width: w, height: h),
-                    ),
-                  if (overflow)
-                    _MoreCell(count: n - shown.length, width: w, height: h),
-                ],
+              // 격자는 가로 가운데(높이 때문에 칸이 줄면 한쪽으로 쏠리지 않게),
+              // 1권이면 남는 칸 한가운데.
+              return Align(
+                alignment: cells == 1 ? Alignment.center : Alignment.topCenter,
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: <Widget>[
+                    for (final b in shown)
+                      GestureDetector(
+                        onTap: onBookTap == null ? null : () => onBookTap!(b),
+                        child: WrappedCoverTile(book: b, width: w, height: h),
+                      ),
+                    if (overflow)
+                      _MoreCell(count: n - shown.length, width: w, height: h),
+                  ],
+                ),
               );
             },
           ),
