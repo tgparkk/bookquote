@@ -79,10 +79,18 @@ void main() {
     expect(await repo.fetch(), isNull);
   });
 
-  test('저장소의 docs/app-version.json은 올바른 정책이다', () {
+  test('저장소의 docs/app-version.json은 올바른 정책이다 — latest는 pubspec 빌드 번호 이하', () {
     final json = jsonDecode(File('docs/app-version.json').readAsStringSync());
     final policy = parseAppVersionPolicy(json);
     expect(policy, isNotNull);
     expect(policy!.minVersionCode, lessThanOrEqualTo(policy.latestVersionCode));
+    // 형식은 맞는데 숫자가 틀린 값(25 → 250)은 앱이 막을 수 없다 — 아직 없는 버전 금지.
+    final build = int.parse(
+      RegExp(
+        r'^version:\s*[\d.]+\+(\d+)\s*$',
+        multiLine: true,
+      ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!,
+    );
+    expect(policy.latestVersionCode, lessThanOrEqualTo(build));
   });
 }

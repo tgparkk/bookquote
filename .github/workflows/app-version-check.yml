@@ -1,0 +1,29 @@
+# 업데이트 안내 기준 파일(docs/app-version.json) 검사.
+#
+# 앱은 형식이 이상한 값을 무시하지만, 형식은 맞는데 숫자가 틀린 값(25 → 250)은 막을 수
+# 없다 — min이 모든 사용자를 잠근다. GitHub Pages는 이 검사와 상관없이 배포되므로,
+# 실패 메일을 받으면 즉시 되돌린다. 절차: docs/OPERATIONS.md §3 "업데이트 안내 기준 파일".
+name: App version check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/app-version.json
+      - pubspec.yaml
+      - tool/check_app_version.py
+  pull_request:
+    paths:
+      - docs/app-version.json
+      - pubspec.yaml
+      - tool/check_app_version.py
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 0 <= min <= latest <= pubspec 빌드 번호
+        run: python3 tool/check_app_version.py

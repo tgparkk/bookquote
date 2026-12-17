@@ -120,6 +120,36 @@ void main() {
     expect(c.read(appUpdateControllerProvider).status, AppUpdateStatus.none);
   });
 
+  test('조회가 실패하면 간격을 기다리지 않고 다음 확인 때 다시 조회', () async {
+    final repo = _FakeRepo([null, _policy()]);
+    final c = container(repo);
+    await controller(c).check();
+    expect(repo.calls, 1);
+
+    now = now.add(const Duration(minutes: 1));
+    await controller(c).check();
+    expect(repo.calls, 2);
+    expect(
+      c.read(appUpdateControllerProvider).status,
+      AppUpdateStatus.recommended,
+    );
+  });
+
+  test('필수 화면 중엔 간격 없이 다시 조회 — 기준이 풀리면 바로 해제', () async {
+    final repo = _FakeRepo([_policy(min: 24), _policy(latest: 23)]);
+    final c = container(repo);
+    await controller(c).check();
+    expect(
+      c.read(appUpdateControllerProvider).status,
+      AppUpdateStatus.required,
+    );
+
+    now = now.add(const Duration(minutes: 1));
+    await controller(c).check();
+    expect(repo.calls, 2);
+    expect(c.read(appUpdateControllerProvider).status, AppUpdateStatus.none);
+  });
+
   test('처음 조회 실패면 안내 없음', () async {
     final repo = _FakeRepo([null]);
     final c = container(repo);
