@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/supabase/fetch_all_pages.dart';
 import '../../../core/supabase/supabase_init.dart';
 import '../../book/domain/book.dart';
 import '../../crypto/data/key_derivation.dart' show kKdfVersion;
@@ -379,6 +380,7 @@ class QuoteRepository {
   /// (잠긴 인용구도 개수에 포함). 비로그인이면 빈 목록.
   /// 반환 타입은 `wrapped`의 `QuoteStamp`와 같은 레코드(의존 방향을 quote → wrapped로
   /// 만들지 않으려고 typedef 대신 레코드를 그대로 쓴다).
+  /// PostgREST 응답 상한(1,000행)을 넘는 해도 빠짐없이 — 쪽 단위로 끝까지 받는다.
   Future<List<({String? bookId, DateTime createdAt})>> listMyQuoteStamps({
     required DateTime from,
     required DateTime to,
@@ -386,12 +388,17 @@ class QuoteRepository {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const [];
     try {
-      final rows = await _client
-          .from(_table)
-          .select('book_id, created_at')
-          .eq('user_id', uid)
-          .gte('created_at', from.toUtc().toIso8601String())
-          .lt('created_at', to.toUtc().toIso8601String());
+      final rows = await fetchAllPages(
+        (start, end) => _client
+            .from(_table)
+            .select('book_id, created_at')
+            .eq('user_id', uid)
+            .gte('created_at', from.toUtc().toIso8601String())
+            .lt('created_at', to.toUtc().toIso8601String())
+            .order('created_at', ascending: true)
+            .order('id', ascending: true)
+            .range(start, end),
+      );
       return [
         for (final r in rows)
           (

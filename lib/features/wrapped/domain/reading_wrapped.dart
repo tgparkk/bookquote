@@ -22,6 +22,16 @@ int wrappedYearFor(DateTime nowLocal) =>
 bool isWrappedSeason(DateTime nowLocal) =>
     nowLocal.month == 12 || nowLocal.month == 1;
 
+/// 결산에서 쓰는 완독 시점(현지 시각) — 완독일, 없으면 담은 시각. 완독이 아니면 null.
+DateTime? wrappedFinishedAt(LibraryEntry e) {
+  if (libraryStatusOf(e) != ReadingStatus.finished) return null;
+  return e.finishedAt ?? e.addedAt.toLocal();
+}
+
+/// [year]에 완독한 책이 한 권이라도 있는지 — 없으면 결산은 빈 상태라 인용구를 셀 필요가 없다.
+bool hasFinishedIn(int year, List<LibraryEntry> library) =>
+    library.any((e) => wrappedFinishedAt(e)?.year == year);
+
 class WrappedStats {
   const WrappedStats({
     required this.year,
@@ -80,9 +90,8 @@ WrappedStats computeWrapped({
 }) {
   final finished = <({Book book, DateTime at})>[];
   for (final e in library) {
-    if (libraryStatusOf(e) != ReadingStatus.finished) continue;
-    final at = e.finishedAt ?? e.addedAt.toLocal();
-    if (at.year == year) finished.add((book: e.book, at: at));
+    final at = wrappedFinishedAt(e);
+    if (at != null && at.year == year) finished.add((book: e.book, at: at));
   }
   finished.sort((a, b) => a.at.compareTo(b.at));
 

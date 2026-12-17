@@ -4,6 +4,7 @@ import '../../../../core/theme/tokens.dart';
 import '../../../book/domain/book.dart';
 import '../../domain/reading_wrapped.dart';
 import 'wrapped_cover_tile.dart';
+import 'wrapped_slide.dart';
 
 /// 4장 — 올해 남긴 문장 수 + 가장 많이 밑줄 그은 책(서재에 있을 때만).
 class QuotesSlide extends StatelessWidget {
@@ -20,7 +21,7 @@ class QuotesSlide extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         Text(
-          '올해 남긴 문장 ${stats.quoteCount}개',
+          '올해 남긴 문장 ${formatWrappedNumber(stats.quoteCount)}개',
           style: const TextStyle(
             fontFamily: AppFonts.quote,
             fontWeight: FontWeight.w600,
@@ -59,7 +60,7 @@ class QuotesSlide extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      '${stats.mostQuotedCount}개 인용',
+                      '${formatWrappedNumber(stats.mostQuotedCount)}개 인용',
                       style: const TextStyle(fontSize: 40),
                     ),
                   ],

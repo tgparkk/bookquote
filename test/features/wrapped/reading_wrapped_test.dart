@@ -191,6 +191,76 @@ void main() {
     });
   });
 
+  // 연도 경계는 현지 시각 기준. 시각을 현지로 만든 뒤 UTC로 바꿔 넣으므로 실행 환경
+  // 시간대(CI는 UTC, 로컬은 KST)와 상관없이 같은 뜻 — KST에선 UTC 날짜가 하루 어긋난다.
+  group('연도 경계 (현지 12/31 밤 · 1/1 새벽)', () {
+    final lateDec31 = DateTime(2026, 12, 31, 23, 30).toUtc();
+    final earlyJan1 = DateTime(2027, 1, 1, 0, 30).toUtc();
+
+    test('인용구 — 저장 시각을 현지로 바꿔 해를 가른다', () {
+      final stats = computeWrapped(
+        year: 2026,
+        library: [_entry('a', finishedAt: DateTime(2026, 5, 1))],
+        quotes: [_q('a', lateDec31), _q('a', earlyJan1)],
+      );
+      expect(stats.quoteCount, 1);
+      expect(stats.mostQuotedCount, 1);
+    });
+
+    test('날짜 없는 완독 — 담은 시각이 현지 1/1 새벽이면 새해 책', () {
+      final library = [
+        _entry('dec', status: 'finished', addedAt: lateDec31),
+        _entry('jan', status: 'finished', addedAt: earlyJan1),
+      ];
+      expect(
+        computeWrapped(
+          year: 2026,
+          library: library,
+          quotes: const [],
+        ).finishedBooks.map((b) => b.id),
+        ['dec'],
+      );
+      expect(
+        computeWrapped(
+          year: 2027,
+          library: library,
+          quotes: const [],
+        ).finishedBooks.map((b) => b.id),
+        ['jan'],
+      );
+    });
+
+    test('12월 완독은 12월 막대, 1월 완독은 다음 해', () {
+      final stats = computeWrapped(
+        year: 2026,
+        library: [
+          _entry('a', finishedAt: DateTime(2026, 12, 31)),
+          _entry('b', finishedAt: DateTime(2027, 1, 1)),
+        ],
+        quotes: const [],
+      );
+      expect(stats.monthly[11], 1);
+      expect(stats.monthly.reduce((a, b) => a + b), 1);
+    });
+  });
+
+  test('hasFinishedIn — 그 해 완독이 있는지(미분류·읽는 중·다른 해는 아님)', () {
+    final library = [
+      _entry('reading', startedAt: DateTime(2026, 2, 1)),
+      _entry('unknown'),
+      _entry('old', finishedAt: DateTime(2025, 7, 1)),
+    ];
+    expect(hasFinishedIn(2026, library), isFalse);
+    expect(hasFinishedIn(2025, library), isTrue);
+    expect(
+      hasFinishedIn(2026, [
+        ...library,
+        _entry('new', status: 'finished', addedAt: DateTime(2026, 3, 1)),
+      ]),
+      isTrue,
+    );
+  });
+
   group('slides', () {
     test('완독 0권이면 장 없음', () {
       expect(

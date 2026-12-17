@@ -1,4 +1,7 @@
-// 결산 화면 — 넘겨 보기·장 수·YES24 출처·빈 상태·공유 텍스트.
+// 결산 화면 — 넘겨 보기·장 수·YES24 출처·빈 상태·오류 재시도·공유 텍스트·캡처.
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:bookquote/features/book/domain/book.dart';
 import 'package:bookquote/features/profile/data/profile_repository.dart';
 import 'package:bookquote/features/wrapped/data/wrapped_share.dart';
@@ -26,22 +29,40 @@ WrappedStats _stats(int books, {int quotes = 0}) => WrappedStats(
   mostQuotedCount: 0,
 );
 
-Future<void> _pump(WidgetTester tester, WrappedStats stats) async {
+Future<void> _pump(
+  WidgetTester tester,
+  WrappedStats stats, {
+  Future<WrappedStats> Function()? load,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
+      // Riverpod 3 기본 자동 재시도를 끈다 — 실패 화면을 그대로 보려고.
+      retry: (_, _) => null,
       overrides: [
         wrappedClockProvider.overrideWithValue(() => DateTime(2026, 12, 17)),
-        wrappedStatsProvider.overrideWith((ref) async => stats),
+        wrappedStatsProvider.overrideWith(
+          (ref) => load == null ? Future.value(stats) : load(),
+        ),
         myProfileProvider.overrideWith((ref) async => null),
       ],
       child: const MaterialApp(home: WrappedScreen()),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// (x, y) 픽셀이 [c]와 같은 색인지 — RGBA 바이트로 비교.
+bool _pixelIs(ByteData rgba, int width, int x, int y, Color c) {
+  final i = (y * width + x) * 4;
+  int ch(double v) => (v * 255).round();
+  return rgba.getUint8(i) == ch(c.r) &&
+      rgba.getUint8(i + 1) == ch(c.g) &&
+      rgba.getUint8(i + 2) == ch(c.b) &&
+      rgba.getUint8(i + 3) == 255;
 }
 
 Finder _inPreview(String text) =>
@@ -72,7 +93,7 @@ void main() {
     );
   });
 
-  testWidgets('캡처 무대 — 화면 밖 장마다 1080×1920 이미지로 찍힌다', (tester) async {
+  testWidgets('캡처 무대 — 화면 밖 장마다 1080×1920, 장의 배경색이 실제로 찍힌다', (tester) async {
     await _pump(tester, _stats(3, quotes: 2));
 
     final boundaries = find.byWidgetPredicate(
@@ -80,13 +101,79 @@ void main() {
     );
     expect(boundaries, findsNWidgets(5));
 
-    for (final element in boundaries.evaluate()) {
-      final boundary = element.renderObject! as RenderRepaintBoundary;
-      final image = await tester.runAsync(() => boundary.toImage());
-      expect(image!.width, 1080);
+    // 무대 순서 = 장 순서: 표지(진한) · 격자 · 월별 · 문장(밝은) · 마무리(진한).
+    const tones = [
+      WrappedTone.dark,
+      WrappedTone.light,
+      WrappedTone.light,
+      WrappedTone.light,
+      WrappedTone.dark,
+    ];
+    final elements = boundaries.evaluate().toList();
+    for (var i = 0; i < elements.length; i++) {
+      final boundary = elements[i].renderObject! as RenderRepaintBoundary;
+      final image = (await tester.runAsync(() => boundary.toImage()))!;
+      expect(image.width, 1080);
       expect(image.height, 1920);
+      final rgba = (await tester.runAsync(
+        () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+      ))!;
+      // 왼쪽 위 여백(글자·워터마크 없는 곳)은 그 장의 배경색, 투명 아님.
+      expect(
+        _pixelIs(rgba, 1080, 20, 20, tones[i].background),
+        isTrue,
+        reason: '장 $i 배경',
+      );
       image.dispose();
     }
+    // 진한 장과 밝은 장의 배경이 실제로 달라야 위 검사가 장을 구분한다.
+    expect(WrappedTone.dark.background, isNot(WrappedTone.light.background));
+  });
+
+  testWidgets('불러오기 실패 → [다시 시도]로 다시 불러온다', (tester) async {
+    var calls = 0;
+    await _pump(
+      tester,
+      _stats(2),
+      load: () async {
+        calls++;
+        if (calls == 1) throw Exception('network');
+        return _stats(2);
+      },
+    );
+
+    expect(find.text('결산을 불러오지 못했어요.'), findsOneWidget);
+    expect(find.byType(PageView), findsNothing);
+
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(find.text('결산을 불러오지 못했어요.'), findsNothing);
+    expect(_inPreview('나의 2026 독서'), findsOneWidget);
+  });
+
+  testWidgets('[전체 공유] 중 표시는 그 버튼 자리에 — 아래 [이 장 공유하기]엔 없음', (tester) async {
+    await _pump(tester, _stats(2));
+
+    await tester.tap(find.text('전체 공유'));
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.ios_share), findsOneWidget);
   });
 
   testWidgets('완독 0권 → 빈 상태와 [서재로], 넘겨 보기 없음', (tester) async {

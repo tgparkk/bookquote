@@ -91,6 +91,8 @@ class _Bar extends StatelessWidget {
           if (count > 0)
             Text(
               '$count',
+              maxLines: 1,
+              softWrap: false,
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 32),
             ),
           const SizedBox(height: 8),
@@ -102,7 +104,12 @@ class _Bar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Text('$month', style: const TextStyle(fontSize: 30)),
+          Text(
+            '$month',
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(fontSize: 30),
+          ),
         ],
       ),
     );

@@ -26,7 +26,7 @@ class CoverSlide extends StatelessWidget {
         ),
         const SizedBox(height: 64),
         Text(
-          '${stats.finishedBooks.length}권',
+          '${formatWrappedNumber(stats.finishedBooks.length)}권',
           style: const TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 240,
