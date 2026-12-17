@@ -11,6 +11,13 @@ import 'wrapped_slide.dart';
 /// 격자 최대 칸 수 — 넘치면 앞 19권 + 마지막 칸 "+N".
 const int kWrappedMaxCells = 20;
 
+/// 격자에 표지로 실제 그려지는 책. 넘치면 앞 19권(마지막 칸은 "+N").
+/// 표지 미리 받기도 이 목록만 대상으로 한다(80권 독자가 61장을 헛받지 않게).
+List<Book> wrappedVisibleCovers(List<Book> books) =>
+    books.length > kWrappedMaxCells
+    ? books.take(kWrappedMaxCells - 1).toList()
+    : books;
+
 /// 2장 — 올해 완독 표지 격자 + 총 쪽수.
 class CoversSlide extends StatelessWidget {
   const CoversSlide({super.key, required this.stats, this.onBookTap});
@@ -23,7 +30,7 @@ class CoversSlide extends StatelessWidget {
     final books = stats.finishedBooks;
     final n = books.length;
     final overflow = n > kWrappedMaxCells;
-    final shown = overflow ? books.take(kWrappedMaxCells - 1).toList() : books;
+    final shown = wrappedVisibleCovers(books);
     final cells = shown.length + (overflow ? 1 : 0);
 
     return Column(

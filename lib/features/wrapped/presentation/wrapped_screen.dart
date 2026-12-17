@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/theme/app_semantic_colors.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/ui/app_snackbar.dart';
+import '../../book/domain/book.dart';
 import '../../card_editor/data/card_renderer.dart';
 import '../../card_editor/data/share_service.dart' show CardShareException;
 import '../../card_editor/presentation/widgets/card_cover_image.dart';
@@ -19,10 +20,24 @@ import '../../profile/data/profile_repository.dart';
 import '../data/wrapped_share.dart';
 import '../domain/reading_wrapped.dart';
 import '../state/wrapped_providers.dart';
+import 'slides/covers_slide.dart';
 import 'slides/wrapped_slide.dart';
 
 /// 공유 전 표지 대기 상한(인용구 카드 6초보다 길게 — 표지 최대 20장).
 const Duration kWrappedCoverWait = Duration(seconds: 15);
+
+/// 미리 받을 표지 URL — 격자에 실제로 보이는 책(최대 20) + 가장 많이 인용한 책.
+Set<String> wrappedPrecacheUrls(WrappedStats stats) {
+  String? url(Book? b) {
+    final u = b?.coverUrl?.trim() ?? '';
+    return u.isEmpty ? null : u;
+  }
+
+  return <String>{
+    for (final b in wrappedVisibleCovers(stats.finishedBooks)) ?url(b),
+    ?url(stats.mostQuotedBook),
+  };
+}
 
 class WrappedScreen extends ConsumerStatefulWidget {
   const WrappedScreen({super.key});
@@ -47,16 +62,11 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
     super.dispose();
   }
 
-  /// 올해 완독 표지(+ 가장 많이 인용한 책)를 한 번만 미리 받기 시작한다.
+  /// 격자에 보이는 표지(+ 가장 많이 인용한 책)를 한 번만 미리 받기 시작한다.
   void _startCoverPrecache(WrappedStats stats) {
     if (_precacheStarted) return;
     _precacheStarted = true;
-    final urls = <String>{
-      for (final b in stats.finishedBooks)
-        if ((b.coverUrl ?? '').trim().isNotEmpty) b.coverUrl!.trim(),
-      if ((stats.mostQuotedBook?.coverUrl ?? '').trim().isNotEmpty)
-        stats.mostQuotedBook!.coverUrl!.trim(),
-    };
+    final urls = wrappedPrecacheUrls(stats);
     // build 중에 precacheImage(context)를 부르지 않도록 다음 프레임에 시작.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

@@ -48,6 +48,8 @@ Finder _inPreview(String text) =>
     find.descendant(of: find.byType(PageView), matching: find.text(text));
 
 void main() {
+  group('precache 범위', precacheScopeTests);
+
   testWidgets('완독 3권·인용구 0 → 4장, 넘기면 마무리 장, YES24 출처', (tester) async {
     await _pump(tester, _stats(3));
 
@@ -102,5 +104,40 @@ void main() {
       'https://play.google.com/store/apps/details?id=io.github.tgparkk.bookquote'
       '&referrer=utm_source%3Dshare_card%26utm_campaign%3Dwrapped',
     );
+  });
+}
+
+// 리뷰 Important #1 — 미리 받는 표지는 격자에 실제로 보이는 것 + 가장 많이 인용한 책만.
+void precacheScopeTests() {
+  Book book(int i) => Book(
+    id: 'b$i',
+    isbn13: '97800000000$i',
+    title: '책 $i',
+    coverUrl: 'https://img/$i.jpg',
+  );
+
+  WrappedStats withBooks(int n, {Book? quoted}) => WrappedStats(
+    year: 2026,
+    finishedBooks: [for (var i = 0; i < n; i++) book(i)],
+    totalPages: 0,
+    booksWithPages: 0,
+    monthly: List.filled(12, 0),
+    peakMonth: null,
+    quoteCount: quoted == null ? 0 : 1,
+    mostQuotedBook: quoted,
+    mostQuotedCount: quoted == null ? 0 : 1,
+  );
+
+  test('80권이면 앞 19권 표지 + 인용 책만 미리 받는다', () {
+    final urls = wrappedPrecacheUrls(withBooks(80, quoted: book(50)));
+    expect(urls, hasLength(20));
+    expect(urls, contains('https://img/18.jpg'));
+    expect(urls, isNot(contains('https://img/19.jpg')));
+    expect(urls, contains('https://img/50.jpg'));
+  });
+
+  test('20권 이하면 전부', () {
+    expect(wrappedPrecacheUrls(withBooks(20)), hasLength(20));
+    expect(wrappedPrecacheUrls(withBooks(3)), hasLength(3));
   });
 }
