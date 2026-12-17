@@ -24,6 +24,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/ui/app_snackbar.dart';
 import '../ads/ad_ids.dart';
 import '../ads/app_banner_ad.dart';
+import '../app_update/presentation/update_available_banner.dart';
 import '../book/domain/book.dart';
 import '../book/presentation/book_search_sheet.dart';
 import '../book/state/book_providers.dart';
@@ -238,6 +239,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       children: [
         // (구 PR29-I "최근 독자 후기" row는 '활동' 탭으로 이전 — 홈 중복 제거.)
         if (nowReading) const NowReadingRow(),
+        // 기준 파일의 최신 버전보다 낮을 때만 — 업데이트 안내(2026-12-17).
+        const UpdateAvailableBanner(),
         // 12/1~1/31 + 그 해 완독 1권 이상일 때만 — 독서 결산(2026-12-17).
         const WrappedHomeBanner(),
         const RecallCard(),
