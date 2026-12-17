@@ -38,6 +38,7 @@ import '../features/notifications/presentation/notification_settings_screen.dart
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/profile/presentation/friend_profile_screen.dart';
 import '../features/quote/quote_input_screen.dart';
+import '../features/wrapped/presentation/wrapped_screen.dart';
 import 'auth_state_provider.dart';
 import 'go_router_refresh_stream.dart';
 import 'root_scaffold.dart';
@@ -172,6 +173,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   path: 'blocked',
                   parentNavigatorKey: _rootNavigatorKey,
                   builder: (_, _) => const BlockedUsersScreen(),
+                ),
+                GoRoute(
+                  path: 'wrapped',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (_, _) => const WrappedScreen(),
                 ),
               ],
             ),
