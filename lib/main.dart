@@ -24,6 +24,7 @@ import 'core/supabase/supabase_init.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 import 'app/auth_state_provider.dart';
+import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/book/data/book_repository.dart';
 import 'features/notifications/data/push_service.dart';
 import 'features/quote/data/quote_repository.dart';
@@ -153,6 +154,9 @@ class _BookquoteAppState extends ConsumerState<BookquoteApp>
       supportedLocales: const [Locale('ko', 'KR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
+      // 업데이트 안내 — 기준 파일의 최소 버전보다 낮으면 앱 대신 업데이트 화면.
+      builder: (context, child) =>
+          AppUpdateGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

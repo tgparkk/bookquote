@@ -16,7 +16,10 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/app_snackbar.dart';
+import '../../core/ui/store_listing.dart';
 import '../account/account_deletion.dart';
+import '../app_update/domain/app_update.dart';
+import '../app_update/state/app_update_providers.dart';
 import '../ads/ad_ids.dart';
 import '../ads/app_banner_ad.dart';
 import '../auth/auth_controller.dart';
@@ -34,12 +37,6 @@ import 'state/me_providers.dart';
 const String _termsUrl = 'https://tgparkk.github.io/bookquote/terms';
 const String _privacyUrl = 'https://tgparkk.github.io/bookquote/privacy';
 const String _supportEmail = 'sttgpark@gmail.com';
-// 앱 버전 타일 탭 → 스토어 앱 페이지(업데이트 동선). market://가 Play 앱을
-// 직접 열고, 미설치 환경(사이드로드 등)은 웹 URL 폴백.
-const String _storeMarketUrl =
-    'market://details?id=io.github.tgparkk.bookquote';
-const String _storeWebUrl =
-    'https://play.google.com/store/apps/details?id=io.github.tgparkk.bookquote';
 
 class MeScreen extends ConsumerWidget {
   const MeScreen({super.key});
@@ -133,7 +130,11 @@ class MeScreen extends ConsumerWidget {
           const _ThemeModeTile(),
 
           const _SectionHeader('정보'),
-          _AppVersionTile(version: ref.watch(appVersionProvider)),
+          _AppVersionTile(
+            version: ref.watch(appVersionProvider),
+            updateAvailable: ref.watch(appUpdateControllerProvider).status ==
+                AppUpdateStatus.recommended,
+          ),
           _ActionTile(
             icon: Icons.mail_outline,
             title: '문의하기',
@@ -204,14 +205,6 @@ Future<bool> _tryLaunch(Uri uri) async {
   } catch (_) {
     return false;
   }
-}
-
-/// 스토어 앱 페이지 열기 — 앱 버전 타일의 업데이트 동선.
-Future<void> _openStoreListing(BuildContext context) async {
-  final messenger = ScaffoldMessenger.of(context);
-  if (await _tryLaunch(Uri.parse(_storeMarketUrl))) return;
-  if (await _tryLaunch(Uri.parse(_storeWebUrl))) return;
-  showAppSnackBarOn(messenger, '스토어를 열 수 없어요. 잠시 후 다시 시도해주세요.');
 }
 
 // ── 프로필 ────────────────────────────────────────────────
@@ -464,8 +457,11 @@ Future<void> _showThemeModeSheet(
 }
 
 class _AppVersionTile extends StatelessWidget {
-  const _AppVersionTile({required this.version});
+  const _AppVersionTile({required this.version, required this.updateAvailable});
   final AsyncValue<({String version, String buildNumber})> version;
+
+  /// 기준 파일의 최신 버전보다 낮음(권장) — 버전 값 앞에 "새 버전 있음".
+  final bool updateAvailable;
 
   @override
   Widget build(BuildContext context) {
@@ -486,6 +482,16 @@ class _AppVersionTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (updateAvailable) ...[
+            Text(
+              '새 버전 있음',
+              style: AppTextStyles.labelSmall.copyWith(
+                color: colors.accentDefault,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s2),
+          ],
           Text(
             label,
             // 버전 값: primary400 → onSurfaceSubtle
@@ -496,7 +502,8 @@ class _AppVersionTile extends StatelessWidget {
           Icon(Icons.chevron_right, color: colors.iconMuted, size: 20),
         ],
       ),
-      onTap: () => _openStoreListing(context),
+      // 스토어 앱 페이지(업데이트 동선) — `core/ui/store_listing.dart`.
+      onTap: () => openStoreListing(context),
     );
   }
 }

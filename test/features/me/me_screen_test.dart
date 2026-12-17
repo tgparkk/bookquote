@@ -1,3 +1,5 @@
+import 'package:bookquote/features/app_update/domain/app_update.dart';
+import 'package:bookquote/features/app_update/state/app_update_providers.dart';
 import 'package:bookquote/features/follow/state/follow_providers.dart';
 import 'package:bookquote/features/me/me_screen.dart';
 import 'package:bookquote/features/me/state/me_providers.dart';
@@ -11,6 +13,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+import '../app_update/_fakes.dart';
 
 /// url_launcher fake — 실제 플랫폼 채널은 테스트에서 Future가 완료되지 않아
 /// (호스트에 구현체 미등록) launch 흐름 검증이 불가능하다. 호출 URL을 기록하고
@@ -41,6 +45,7 @@ void main() {
     String? email,
     String? displayName,
     DateTime? now,
+    AppUpdateState? update,
   }) async {
     // 섹션이 많아 기본 600px 뷰포트엔 다 안 들어간다 — 한 화면에 담기게 키운다.
     tester.view.physicalSize = const Size(1000, 2800);
@@ -70,6 +75,10 @@ void main() {
           myFollowingCountProvider.overrideWith((ref) => 5),
           appVersionProvider
               .overrideWith((ref) => (version: '1.0.0', buildNumber: '1')),
+          if (update != null)
+            appUpdateControllerProvider.overrideWith(
+              () => FixedAppUpdateController(update),
+            ),
         ],
         child: const MaterialApp(home: MeScreen()),
       ),
@@ -162,6 +171,27 @@ void main() {
     ]);
     // 둘 다 실패하면 크래시 없이 안내 스낵바.
     expect(find.text('스토어를 열 수 없어요. 잠시 후 다시 시도해주세요.'), findsOneWidget);
+  });
+
+  testWidgets('평소엔 앱 버전 타일에 "새 버전 있음" 없음', (tester) async {
+    await pumpMe(tester, loggedIn: true, email: 'reader@example.com');
+    expect(find.text('새 버전 있음'), findsNothing);
+  });
+
+  testWidgets('권장 상태면 앱 버전 타일에 "새 버전 있음"', (tester) async {
+    await pumpMe(
+      tester,
+      loggedIn: true,
+      email: 'reader@example.com',
+      update: updateState(AppUpdateStatus.recommended),
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, '앱 버전'),
+        matching: find.text('새 버전 있음'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('회원 탈퇴 탭 → 영구 삭제 경고 + 내보내기 권유 다이얼로그(1단계)', (tester) async {

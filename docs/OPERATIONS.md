@@ -62,11 +62,22 @@
 | 사이트 | 저장소 | 역할 |
 |---|---|---|
 | `tgparkk.github.io` | `tgparkk/tgparkk.github.io` (main, 루트, Jekyll legacy 빌드) | **app-ads.txt**, ads.txt(블로그 AdSense), 개발자 웹사이트 |
-| `tgparkk.github.io/bookquote` | 이 리포 `/docs` | **이용약관** `/bookquote/terms`, **개인정보처리방침** `/bookquote/privacy`, **공유 랜딩** `/bookquote/b/?id=<bookId>` |
+| `tgparkk.github.io/bookquote` | 이 리포 `/docs` | **이용약관** `/bookquote/terms`, **개인정보처리방침** `/bookquote/privacy`, **공유 랜딩** `/bookquote/b/?id=<bookId>`, **업데이트 기준** `/bookquote/app-version.json` |
 
 - 개인정보처리방침에 광고(ADID 수집·AdMob 위탁·국외 이전) 고지 포함됨 (2026-07-03, PR#14)
 - 공유 랜딩(`/bookquote/b/`, 2026-08-01): 카드 공유 텍스트의 https 링크가 여기로 옴. Android 설치자는 [앱에서 이 책 열기](intent:// → 커스텀 스킴), 미설치자는 Play 폴백(UTM `utm_source=share_card`). 향후 App Links 자동 열기를 원하면 **루트 저장소**(`tgparkk/tgparkk.github.io`)의 `/.well-known/assetlinks.json` 추가 필요 — app-ads.txt 안 깨지게 주의
 - Pages 배포가 가끔 "Deployment failed, try again later"로 실패 — 저장소 Actions에서 실패한 `pages build and deployment` **재실행**으로 해결 (2026-07-03 발생)
+
+### 업데이트 안내 기준 파일 — `docs/app-version.json` (v1.5.5~, 2026-12-17)
+
+앱(v1.5.5+)이 켤 때·1시간 넘게 지나 다시 열 때 `https://tgparkk.github.io/bookquote/app-version.json`을 읽어 자기 versionCode와 비교한다. `latest_version_code`보다 낮으면 홈 배너 "새 버전이 나왔어요"(닫으면 그 버전엔 다시 안 뜸), `min_version_code`보다 낮으면 앱 전체를 "업데이트가 필요해요" 화면으로 막는다(`message`가 있으면 그 문구). 못 읽거나 형식이 이상하면 아무것도 안 함. 설계: `docs/superpowers/specs/2026-12-17-update-prompt-design.md`.
+
+- **값 바꾸기**: 커밋 **전에** `python tool/check_app_version.py`(형식, `0 ≤ min ≤ latest ≤ pubspec 빌드 번호`) → main의 `docs/app-version.json` 수정 커밋(PR 권장, GitHub 웹 편집도 가능) → Actions `App version check` 성공 확인(**실패 메일이 오면 즉시 되돌린다** — Pages는 검사와 상관없이 배포됨) → `pages build and deployment` 성공 → `curl https://tgparkk.github.io/bookquote/app-version.json`으로 새 값 확인(CDN 캐시 최대 10분).
+- **출시 후**: 프로덕션 **100%** 출시가 끝나면 `latest_version_code`를 새 versionCode로. 단계적 출시 중엔 올리지 않는다(Play가 아직 안 주는 사용자에게 안내가 뜸).
+- **문제 대응**: 버전 X에 문제 → 고친 버전 Y를 **100% 출시한 뒤에** `min_version_code: Y`, `message: "…"`(이유 한두 문장). Y가 Play에 없는데 최소를 올리면 사용자가 업데이트도 못 하고 잠긴다.
+- **되돌리기**: `min_version_code: 0`.
+- **금지**: 이 저장소 이름·GitHub 사용자명 변경 — 설치된 앱의 기준 주소가 끊긴다(Pages는 이름 변경을 따라가지 않음).
+- v1.5.4 이하는 이 확인 코드가 없다 — 그 사용자에겐 안내가 안 뜬다.
 
 ## 4. Supabase
 
@@ -113,6 +124,7 @@ Select-String build\app\intermediates\merged_manifests\release\processReleaseMan
 ```
 
 - versionCode는 트랙 무관 전역 단조 증가. 현재 최신: **23 (v1.5.4)** — 22 = v1.5.3, 21 = v1.5.2(내부 테스트만), 20 = v1.5.1, 19 = v1.5.0, 18 = v1.4.0
+- 프로덕션 100% 출시 후 `docs/app-version.json`의 `latest_version_code`를 새 versionCode로 올린다(§3 업데이트 안내 기준 파일).
 - **Play 자동 배포**(2026-09-26 셋업): GitHub Actions `play-release.yml` — `-f action=internal -f release_notes="..."`(빌드→내부 테스트) / `-f action=promote -f rollout=1`(내부 테스트 최신 → 프로덕션, 재빌드 없음, `tool/play_promote.py`). 서비스 계정 `play-uploader@bookquote-aa178.iam.gserviceaccount.com`(테스트 트랙 + 프로덕션 출시 권한, **관리자 아님**). 키 JSON 원본 `C:\Users\sttgp\keys\`, secret 7개. 프로덕션 promote는 매번 확인 후. 절차: `docs/ops/play-release-setup.md`
 - 매 PR마다 release 빌드 실기기 검증 (release-only 함정: INTERNET 권한, `debug*` API, dart-define)
 
