@@ -1,7 +1,8 @@
 // 서재 책 카드 long-press 액션시트 (PR6 — 2026-05-28).
 //
 // Letterboxd 패턴: 표지 길게 누르면 책 상세로 가지 않고 바로 액션시트가 떠
-// 인용구 추가·읽기 시작·다 읽음·공유 4개 동선을 1탭으로 처리. 읽기 날짜가 없는
+// 인용구 추가·읽기 시작·다 읽음·공유 4개 동선으로 바로 간다([다 읽음]은 언제 읽었는지
+// 한 번 더 고른다). 읽기 날짜가 없는
 // 책엔 [읽고 싶은 책으로]도(서재 상태 필터 정리용, 2026-09-26).
 // 서재 4뷰(shelf/grid/list/stack)에서 공통 호출.
 //
@@ -19,10 +20,12 @@ import '../../../../core/ui/app_snackbar.dart';
 import '../../../book/data/book_repository.dart';
 import '../../../book/domain/book.dart';
 import '../../../book/domain/reading_dates.dart';
+import '../../../book/presentation/widgets/finished_date_sheet.dart';
 import '../../../book/presentation/widgets/reading_date_overwrite_dialog.dart';
 import '../../../book/state/book_providers.dart';
 import '../../../card_editor/presentation/widgets/share_sheet.dart'
     show buildBookPurchaseUrl;
+import '../../state/calendar_providers.dart';
 
 Future<void> showBookQuickActionsSheet({
   required BuildContext context,
@@ -146,30 +149,44 @@ class _BookQuickActionsSheetState
     }
 
     try {
-      final ok = await confirmReadingDateToday(
-        context,
-        repo,
-        bookId: book.id,
-        kind: kind,
-      );
-      if (!ok) return;
-      await repo.setReadingDate(
-        bookId: book.id,
-        kind: kind,
-        date: DateTime.now(),
-      );
-      // 홈 NowReadingRow + 서재 책 목록 즉시 반영.
+      DateTime? date = DateTime.now();
+      if (kind == ReadingDateKind.started) {
+        final ok =
+            await confirmReadingDateToday(context, repo, bookId: book.id);
+        if (!ok) return;
+      } else {
+        final choice = await askFinishedDate(
+          context,
+          repo.getReadingDates(book.id),
+          bookTitle: book.title,
+        );
+        if (choice == null) return;
+        date = choice.date;
+      }
+      if (date == null) {
+        await repo.setReadingStatus(book.id, ReadingStatus.finished);
+      } else {
+        await repo.setReadingDate(bookId: book.id, kind: kind, date: date);
+      }
+      // 홈 NowReadingRow + 서재 책 목록·캘린더 즉시 반영.
       container
         ..invalidate(currentlyReadingProvider)
-        ..invalidate(myLibraryProvider);
+        ..invalidate(myLibraryProvider)
+        ..invalidate(readingDatesProvider(book.id))
+        ..invalidate(userBooksCalendarProvider);
       closeSheet();
       showAppSnackBarOn(
         messenger,
         kind == ReadingDateKind.started ? '읽기 시작에 표시했어요.' : '다 읽음으로 표시했어요.',
       );
-    } catch (_) {
+    } catch (e) {
       closeSheet();
-      showAppSnackBarOn(messenger, '표시하지 못했어요. 다시 시도해 주세요.');
+      showAppSnackBarOn(
+        messenger,
+        e is BookRepositoryException && e.code == 'VAL_DATE_RANGE'
+            ? '완독일은 시작일 이후여야 해요.'
+            : '표시하지 못했어요. 다시 시도해 주세요.',
+      );
     } finally {
       _settingDate = false;
     }

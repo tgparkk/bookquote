@@ -55,10 +55,12 @@ void main() {
     await tester.pump(); // homeViewModeProvider(SharedPreferences) 완료
   }
 
-  testWidgets('책 0권이면 빈 상태 + "＋ 인용구 추가" 버튼, 보기 토글 없음', (tester) async {
+  testWidgets('책 0권이면 빈 상태 + "＋ 책 담기" 버튼, 보기 토글 없음', (tester) async {
     await pumpHome(tester, const []);
     expect(find.text('아직 담은 책이 없어요'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, '＋ 인용구 추가'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, '＋ 책 담기'), findsOneWidget);
+    expect(find.text('읽은 책이나 읽고 있는 책을 담으면 여기에 쌓여요.'), findsOneWidget);
+    expect(find.text('＋ 인용구 추가'), findsNothing);
     expect(find.byTooltip('리스트로 보기'), findsNothing);
     // 빈 홈에선 "지금 읽고 있어요" 줄(첫 책 등록 진입점)을 유지
     expect(find.text('지금 읽고 있어요'), findsOneWidget);

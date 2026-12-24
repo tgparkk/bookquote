@@ -33,6 +33,7 @@ Future<void> _pump(
   WidgetTester tester,
   WrappedStats stats, {
   Future<WrappedStats> Function()? load,
+  DateTime? now,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.0;
@@ -43,7 +44,9 @@ Future<void> _pump(
       // Riverpod 3 기본 자동 재시도를 끈다 — 실패 화면을 그대로 보려고.
       retry: (_, _) => null,
       overrides: [
-        wrappedClockProvider.overrideWithValue(() => DateTime(2026, 12, 17)),
+        wrappedClockProvider.overrideWithValue(
+          () => now ?? DateTime(2026, 12, 17),
+        ),
         wrappedStatsProvider.overrideWith(
           (ref) => load == null ? Future.value(stats) : load(),
         ),
@@ -179,9 +182,17 @@ void main() {
   testWidgets('완독 0권 → 빈 상태와 [서재로], 넘겨 보기 없음', (tester) async {
     await _pump(tester, _stats(0));
 
-    expect(find.text('올해 완독한 책을 기록하면 결산을 만들어 드려요'), findsOneWidget);
+    expect(find.text('2026년에 다 읽은 책을 담으면 결산을 만들어 드려요'), findsOneWidget);
+    expect(find.textContaining('작년에 읽은 책은'), findsNothing);
     expect(find.text('서재로'), findsOneWidget);
     expect(find.byType(PageView), findsNothing);
+  });
+
+  testWidgets('1월의 빈 상태 — 작년 결산이라 완독일을 작년 날짜로 고르라고 안내', (tester) async {
+    await _pump(tester, _stats(0), now: DateTime(2027, 1, 5));
+
+    expect(find.text('2026년에 다 읽은 책을 담으면 결산을 만들어 드려요'), findsOneWidget);
+    expect(find.text('작년에 읽은 책은 완독일을 2026년 날짜로 골라 주세요.'), findsOneWidget);
   });
 
   test('공유 텍스트 — 결산 문구 + Play 직접 링크(utm_campaign=wrapped)', () {

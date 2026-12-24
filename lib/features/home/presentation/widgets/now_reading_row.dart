@@ -267,7 +267,6 @@ Future<void> _onAddTap(BuildContext context, WidgetRef ref) async {
       context,
       repo,
       bookId: book.id,
-      kind: ReadingDateKind.started,
     );
     if (!ok) return;
     await repo.setReadingDate(

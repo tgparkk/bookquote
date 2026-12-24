@@ -158,9 +158,15 @@ class BookRepository {
 
   /// 현재 로그인 사용자의 서재에 책을 추가한다. 이미 있으면 idempotent.
   /// [status]를 주면 `reading_status`에도 기록(담을 때 고른 상태 — 서재 상태
-  /// 필터용). 안 주면 기존 값을 건드리지 않는다.
+  /// 필터용). [startedAt]·[finishedAt]도 같은 요청에 실어 반쯤 저장되지 않게 한다.
+  /// 안 준 값은 기존 것을 건드리지 않는다. 날짜 범위 거절은 'VAL_DATE_RANGE',
   /// 비로그인 상태면 [BookRepositoryException] 'NOT_AUTHENTICATED'.
-  Future<void> addToLibrary(String bookId, {ReadingStatus? status}) async {
+  Future<void> addToLibrary(
+    String bookId, {
+    ReadingStatus? status,
+    DateTime? startedAt,
+    DateTime? finishedAt,
+  }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) {
       throw BookRepositoryException('NOT_AUTHENTICATED', '로그인이 필요해요.');
@@ -171,17 +177,20 @@ class BookRepository {
           'user_id': uid,
           'book_id': bookId,
           'reading_status': ?status?.name,
+          if (startedAt != null) 'started_at': formatReadingDate(startedAt),
+          if (finishedAt != null) 'finished_at': formatReadingDate(finishedAt),
         },
         onConflict: 'user_id,book_id',
       );
     } on PostgrestException catch (e) {
+      if (e.code == '23514') throw _dateRangeError();
       throw BookRepositoryException('ADD_LIBRARY_FAILED', e.message);
     }
   }
 
-  /// 서재 책의 `reading_status`만 바꾼다(길게 누르기 [읽고 싶은 책으로]).
-  /// 읽기 날짜가 있으면 판정은 날짜가 우선이라(`libraryStatusOf`) 호출자는 날짜 없는
-  /// 책에만 쓴다.
+  /// 서재 책의 `reading_status`만 바꾼다(길게 누르기 [읽고 싶은 책으로] ·
+  /// [다 읽음]의 "기억이 안 나요"). 읽기 날짜가 있으면 판정은 날짜가 우선이라
+  /// (`libraryStatusOf`) 호출자는 날짜 없는 책에만 쓴다.
   Future<void> setReadingStatus(String bookId, ReadingStatus status) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) {
@@ -431,12 +440,7 @@ class BookRepository {
         onConflict: 'user_id,book_id',
       );
     } on PostgrestException catch (e) {
-      if (e.code == '23514') {
-        throw BookRepositoryException(
-          'VAL_DATE_RANGE',
-          '완독일은 시작일 이후여야 해요.',
-        );
-      }
+      if (e.code == '23514') throw _dateRangeError();
       throw BookRepositoryException('SET_READING_DATE_FAILED', e.message);
     }
   }
@@ -540,6 +544,9 @@ class BookRepository {
     }
     throw BookRepositoryException('PARSE', 'Unexpected response shape: $data');
   }
+
+  static BookRepositoryException _dateRangeError() =>
+      BookRepositoryException('VAL_DATE_RANGE', '완독일은 시작일 이후여야 해요.');
 
   String _escapeLike(String input) =>
       input.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');

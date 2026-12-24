@@ -12,6 +12,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/supabase/supabase_init.dart';
@@ -32,8 +33,17 @@ const _channel = AndroidNotificationChannel(
 );
 
 class PushService {
-  PushService._();
+  PushService._([Future<String?> Function()? getToken])
+      : _getToken = getToken ?? _fcmToken;
+
+  /// 테스트용 — FCM 없이 이 기기의 토큰만 정해 준다.
+  @visibleForTesting
+  PushService.withToken(Future<String?> Function() getToken) : this._(getToken);
+
   static final PushService instance = PushService._();
+
+  static Future<String?> _fcmToken() => FirebaseMessaging.instance.getToken();
+  final Future<String?> Function() _getToken;
 
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
@@ -110,7 +120,7 @@ class PushService {
 
   Future<void> _registerCurrentToken() async {
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      final token = await _getToken();
       if (token != null) await _saveToken(token);
     } catch (_) {
       // APNs 미설정(iOS) 등 — 조용히 무시.
@@ -133,17 +143,28 @@ class PushService {
     _router?.push(route is String && route.isNotEmpty ? route : '/notifications');
   }
 
-  /// 로그아웃 시 — 이 기기 토큰 삭제. 다음 로그인 시 [start]가 재등록.
+  /// 로그아웃 직전에 — 이 기기 토큰 삭제. 로그인한 본인만 지울 수 있어(RLS) 세션이
+  /// 사라진 뒤에는 지워지지 않는다. 다음 로그인 시 [start]가 재등록.
   Future<void> stop() async {
     _started = false;
     if (kIsWeb || !isSupabaseReady) return;
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      final token = await _getToken();
       if (token != null) {
-        await supabase.from('device_tokens').delete().eq('token', token);
+        // user_id까지 — 토큰 조회가 늦어 그사이 다른 계정이 로그인했으면 그 계정의
+        // 등록을 지우지 않는다.
+        await supabase
+            .from('device_tokens')
+            .delete()
+            .eq('token', token)
+            .eq('user_id', uid);
       }
     } catch (_) {
       // 무시 — 토큰 cascade(계정 삭제)나 다음 기기 정리로 회수.
     }
   }
 }
+
+final pushServiceProvider = Provider<PushService>((_) => PushService.instance);

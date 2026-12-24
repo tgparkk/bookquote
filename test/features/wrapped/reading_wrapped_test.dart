@@ -63,6 +63,24 @@ void main() {
       expect(stats.finishedBooks.map((b) => b.id), ['a', 'd']);
     });
 
+    test('2027년 1월에 담아도 완독일을 2026년으로 고른 책은 2026 결산에 들어간다', () {
+      final library = [
+        _entry(
+          'last-year',
+          status: 'finished',
+          addedAt: DateTime(2027, 1, 5),
+          finishedAt: DateTime(2026, 11, 20),
+        ),
+      ];
+      expect(hasFinishedIn(2026, library), isTrue);
+      expect(
+        computeWrapped(year: 2026, library: library, quotes: const [])
+            .finishedBooks
+            .map((b) => b.id),
+        ['last-year'],
+      );
+    });
+
     test('날짜 없는 완독은 담은 시각을 현지 시각으로 바꿔 연도를 판정', () {
       final addedAt = DateTime.utc(2026, 12, 31, 15, 30);
       final library = [_entry('x', status: 'finished', addedAt: addedAt)];

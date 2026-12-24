@@ -6,7 +6,7 @@
 
 ## 1. 목적 / 진입·이탈 / 라우트
 
-- **목적**: 단톡방에서 누가 책귀 카드를 공유했을 때, 받은 사람이 카드를 탭 → 책귀가 열리며 그 책 정보를 보여주고 **"내 서재에 담기" 1탭**으로 끝나게 한다. 받는 사람이 책귀 사용자가 아니어도(미설치/미로그인) 막다른 골목 없이 흘러야 함.
+- **목적**: 단톡방에서 누가 책귀 카드를 공유했을 때, 받은 사람이 카드를 탭 → 책귀가 열리며 그 책 정보를 보여주고 **"내 서재에 담기"** 에서 상태를 고르면(읽었어요면 언제 읽었는지까지) 끝나게 한다. 받는 사람이 책귀 사용자가 아니어도(미설치/미로그인) 막다른 골목 없이 흘러야 함.
 - **라우트**: 이미 있는 `/book/:id` (게스트 허용 — `router.dart`의 redirect 통과 목록에 포함됨). `?from=share`(또는 `from=kakao`) 쿼리로 "deep link로 들어왔음"을 표시 → "내 서재 담기" CTA를 1급으로 노출 + (V1.5) 보낸 사람·인용구 컨텍스트.
 - **deep link URI**: `io.github.tgparkk.bookquote://book/<bookId>?from=share[&quoteId=<id>]`. AndroidManifest의 `<data android:scheme="io.github.tgparkk.bookquote" />`는 host 제한 없음 → `book/...` path도 들어옴. iOS `CFBundleURLSchemes` 동일. **현재 갭**: `deep_link_handler.dart`가 `/auth/callback`만 처리하고 그 외 URI는 `return`으로 무시 → 핸들러를 일반화해야 함(§6).
 - **진입**:
@@ -15,7 +15,7 @@
   - 웜(앱 실행 중): `app_links`의 `uriLinkStream`
   - 앱 미설치 → 스토어 → 설치 후: deferred deep link(Universal/App Link 필요 — §3·§7)
 - **이탈**:
-  - "내 서재에 담기" 1탭 → `book_repository.addToLibrary` → "서재에 담았어요" Toast → 그 책 상세 유지(또는 서재로) — 다음 행동: "이 책 인용구 추가"(→ `/quote/new?bookId=`) 권유
+  - "내 서재에 담기" → 상태 선택(읽었어요면 완독 시기) → `book_repository.addToLibrary` → 상태별 안내 Toast → 그 책 상세 유지(또는 서재로) — 다음 행동: "이 책 인용구 추가"(→ `/quote/new?bookId=`) 권유
   - 미로그인 → "담기" 탭 → `/auth/login?from=/book/:id` → 로그인 후 복귀해서 담기 자동 실행(또는 재노출) — deep link payload를 로그인 동안 보존
   - 뒤로/홈 → BottomNav 홈으로(또는 앱 종료)
 

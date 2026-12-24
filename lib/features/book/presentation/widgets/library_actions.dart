@@ -8,9 +8,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/auth_state_provider.dart';
 import '../../../../core/theme/app_semantic_colors.dart';
 import '../../../../core/theme/tokens.dart';
-import '../../../../core/ui/app_snackbar.dart';
-import '../../data/book_repository.dart';
+import '../../domain/book.dart';
 import '../../state/book_providers.dart';
+import '../add_to_library_flow.dart';
 
 // ── "이 책 인용구 추가" CTA ────────────────────────────────
 
@@ -46,11 +46,11 @@ class AddQuoteButton extends StatelessWidget {
 class LibraryActionButton extends ConsumerStatefulWidget {
   const LibraryActionButton({
     super.key,
-    required this.bookId,
+    required this.book,
     required this.prominent,
   });
 
-  final String bookId;
+  final Book book;
 
   /// true면 큰 ElevatedButton(deep link 진입 시), false면 보조 OutlinedButton.
   final bool prominent;
@@ -65,36 +65,18 @@ class _LibraryActionButtonState extends ConsumerState<LibraryActionButton> {
 
   Future<void> _add() async {
     setState(() => _busy = true);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(bookRepositoryProvider).addToLibrary(widget.bookId);
-      if (!mounted) return;
-      ref.invalidate(isInLibraryProvider(widget.bookId));
-      ref.invalidate(myLibraryProvider);
-      showAppSnackBarOn(
-        messenger,
-        '서재에 담았어요',
-        action: SnackBarAction(
-          label: '서재 보기',
-          onPressed: () {
-            if (mounted) context.go('/library');
-          },
-        ),
-      );
-    } on BookRepositoryException catch (e) {
-      if (!mounted) return;
-      showAppSnackBarOn(
-        messenger,
-        e.code == 'NOT_AUTHENTICATED'
-            ? '로그인이 필요해요.'
-            : '서재에 담지 못했어요. 다시 시도해주세요.',
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showAppSnackBarOn(messenger, '서재에 담지 못했어요. 다시 시도해주세요.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await addBookToLibraryFlow(
+      context,
+      ref,
+      book: widget.book,
+      action: SnackBarAction(
+        label: '서재 보기',
+        onPressed: () {
+          if (mounted) context.go('/library');
+        },
+      ),
+    );
+    if (mounted) setState(() => _busy = false);
   }
 
   void _onPressed() {
@@ -102,7 +84,7 @@ class _LibraryActionButtonState extends ConsumerState<LibraryActionButton> {
     if (!loggedIn) {
       // 로그인 후 이 화면(공유 진입이면 ?from=share까지)으로 복귀 — payload 보존.
       final back = Uri.encodeComponent(
-        '/book/${widget.bookId}${widget.prominent ? '?from=share' : ''}',
+        '/book/${widget.book.id}${widget.prominent ? '?from=share' : ''}',
       );
       context.push('/auth/login?from=$back');
       return;
@@ -113,7 +95,7 @@ class _LibraryActionButtonState extends ConsumerState<LibraryActionButton> {
   @override
   Widget build(BuildContext context) {
     final inLibrary =
-        ref.watch(isInLibraryProvider(widget.bookId)).value ?? false;
+        ref.watch(isInLibraryProvider(widget.book.id)).value ?? false;
 
     if (inLibrary) {
       final chip = _InLibraryChip(
@@ -210,9 +192,9 @@ class _InLibraryChip extends StatelessWidget {
 /// 칩 형태로 자동 전환). deep link 진입(fromShare=true)이면 상단 큰 CTA로
 /// 이미 노출되므로 보조 버튼은 표시하지 않는다(이 위젯 자체를 부르지 않는다).
 class PrimaryActionRow extends StatelessWidget {
-  const PrimaryActionRow({super.key, required this.bookId});
+  const PrimaryActionRow({super.key, required this.book});
 
-  final String bookId;
+  final Book book;
 
   @override
   Widget build(BuildContext context) {
@@ -220,12 +202,12 @@ class PrimaryActionRow extends StatelessWidget {
       children: [
         Expanded(
           flex: 3,
-          child: AddQuoteButton(bookId: bookId),
+          child: AddQuoteButton(bookId: book.id),
         ),
         const SizedBox(width: AppSpacing.s2),
         Expanded(
           flex: 2,
-          child: LibraryActionButton(bookId: bookId, prominent: false),
+          child: LibraryActionButton(book: book, prominent: false),
         ),
       ],
     );

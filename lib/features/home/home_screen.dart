@@ -26,6 +26,7 @@ import '../ads/ad_ids.dart';
 import '../ads/app_banner_ad.dart';
 import '../app_update/presentation/update_available_banner.dart';
 import '../book/domain/book.dart';
+import '../book/presentation/add_to_library_flow.dart';
 import '../book/presentation/book_search_sheet.dart';
 import '../book/state/book_providers.dart';
 import '../follow/presentation/widgets/friend_activity_banner.dart';
@@ -121,6 +122,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final book = await showBookSearchSheet(context);
     if (book == null || !mounted) return;
     context.push('/book/${book.id}');
+  }
+
+  /// 빈 홈 [＋ 책 담기] — 검색 → 상태 고르기 → 저장.
+  Future<void> _addFirstBook() async {
+    final book = await showBookSearchSheet(context);
+    if (book == null || !mounted) return;
+    await addBookToLibraryFlow(context, ref, book: book);
   }
 
   @override
@@ -287,7 +295,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               Text('아직 담은 책이 없어요',
                   textAlign: TextAlign.center, style: textTheme.headlineSmall),
               const SizedBox(height: AppSpacing.s2),
-              Text('좋아하는 책의 한 줄을 저장하면 그 책이 여기 쌓여요.',
+              Text('읽은 책이나 읽고 있는 책을 담으면 여기에 쌓여요.',
                   textAlign: TextAlign.center, style: textTheme.bodyMedium),
               const SizedBox(height: AppSpacing.s6),
               ElevatedButton(
@@ -299,8 +307,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     vertical: AppSpacing.s3,
                   ),
                 ),
-                onPressed: () => context.push('/quote/new'),
-                child: const Text('＋ 인용구 추가'),
+                onPressed: _addFirstBook,
+                child: const Text('＋ 책 담기'),
               ),
             ],
           ),
