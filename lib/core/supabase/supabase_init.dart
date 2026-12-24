@@ -15,6 +15,10 @@ import '../config/env.dart';
 bool get isSupabaseReady => _ready;
 bool _ready = false;
 
+/// 테스트용 — 가짜 서버로 직접 초기화한 뒤 준비 상태로 표시한다.
+@visibleForTesting
+set debugSupabaseReady(bool value) => _ready = value;
+
 /// Supabase를 초기화한다. 환경 키 누락 시 디버그 로그만 남기고 통과.
 /// 반환값: 실제로 초기화에 성공했는지.
 Future<bool> initSupabase() async {

@@ -132,7 +132,8 @@ class _BookquoteAppState extends ConsumerState<BookquoteApp>
 
   @override
   Widget build(BuildContext context) {
-    // PR-PB: 로그인 시 FCM 토큰 등록 시작, 로그아웃 시 이 기기 토큰 삭제.
+    // PR-PB: 로그인 시 FCM 토큰 등록 시작, 세션이 끝나면 다음 로그인 때 다시 등록하게
+    // 되돌린다. 서버의 토큰 삭제는 로그아웃 직전에 AuthController가 한다.
     ref.listen(currentUserIdProvider, (prev, next) {
       if (next != null) {
         PushService.instance.start();

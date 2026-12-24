@@ -27,6 +27,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/analytics/app_analytics.dart';
 import '../../core/config/env.dart';
 import '../../core/supabase/supabase_init.dart';
+import '../notifications/data/push_service.dart';
 
 class AuthController extends AsyncNotifier<void> {
   @override
@@ -117,6 +118,12 @@ class AuthController extends AsyncNotifier<void> {
     if (!isSupabaseReady) return;
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      // 푸시 토큰은 로그인한 본인만 지울 수 있다(RLS) — 세션이 사라지기 전에 지워야
+      // 로그아웃한 기기에 이 계정의 알림이 가지 않는다. 느리면 기다리지 않는다.
+      await ref
+          .read(pushServiceProvider)
+          .stop()
+          .timeout(const Duration(seconds: 3), onTimeout: () {});
       // 각 SDK 측 토큰도 함께 무효화 — 다음 로그인 시 계정 선택 화면이 복귀.
       // SDK가 토큰 없는 상태에서 호출되면 PlatformException을 던지는데, 그건
       // 사용자에게 보일 에러가 아니므로 narrow하게 무시.
