@@ -1,4 +1,4 @@
-// 책 담기 공통 흐름 — 서재 [책 추가] · 책 상세 [서재에 담기].
+// 책 담기 공통 흐름 — 서재 [책 추가] · 책 상세 [서재에 담기] · 빈 홈 [＋ 책 담기].
 // "읽었어요"로 담으면 완독일을 묻는다(없으면 결산이 담은 시각을 완독 시점으로 쓴다).
 
 import 'package:bookquote/app/auth_state_provider.dart';
@@ -9,6 +9,7 @@ import 'package:bookquote/features/book/domain/reading_dates.dart';
 import 'package:bookquote/features/book/presentation/widgets/library_actions.dart';
 import 'package:bookquote/features/book/state/book_providers.dart';
 import 'package:bookquote/features/book/state/book_search_controller.dart';
+import 'package:bookquote/features/home/home_screen.dart';
 import 'package:bookquote/features/library/library_screen.dart';
 import 'package:bookquote/features/wrapped/state/wrapped_providers.dart';
 import 'package:flutter/material.dart';
@@ -53,6 +54,12 @@ const List<_Path> _paths = [
     screen: Scaffold(body: LibraryActionButton(book: _book, prominent: true)),
     taps: ['내 서재에 담기'],
     snackAction: '서재 보기',
+  ),
+  (
+    name: '빈 홈 [＋ 책 담기]',
+    screen: HomeScreen(),
+    taps: ['＋ 책 담기', '페스트'],
+    snackAction: null,
   ),
 ];
 
