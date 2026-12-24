@@ -1,12 +1,13 @@
 // 책 검색 후 "어떻게 담을까요?" 분류 선택 시트.
 //
-// `showBookSearchSheet` 직후 호출자(library FAB)가 띄운다. 반환은
-// [ReadingStatus]? (취소·바깥 탭은 null). 호출자가 그 값을 보고:
+// 책 담기 공통 흐름(`addBookToLibraryFlow`)이 띄운다. 반환은
+// [ReadingStatus]? (취소·바깥 탭은 null). 흐름이 그 값을 보고:
 //   wishlist → addToLibrary만
 //   reading  → addToLibrary + setReadingDate(started_at=today)
-//   finished → addToLibrary만 (날짜는 사용자가 책 상세에서 직접 입력)
-// 로 분기한다. finished 선택 시 dates를 채우지 않는 건 캘린더가 가짜 데이터로
-// 더럽혀지지 않게 하기 위해서다. 고른 상태는 `user_books.reading_status`에도 저장돼
+//   finished → `showFinishedDateSheet`로 언제 읽었는지 묻고, 고른 날짜가 있으면
+//              setReadingDate(finished_at) + addToLibrary
+// 로 분기한다. "기억이 안 나요"면 날짜를 채우지 않는다 — 캘린더가 가짜 데이터로
+// 더럽혀지지 않게. 고른 상태는 `user_books.reading_status`에도 저장돼
 // 서재 [책] 상태 필터가 쓴다(2026-09-26).
 
 import 'package:flutter/material.dart';
@@ -32,7 +33,7 @@ extension ReadingStatusUi on ReadingStatus {
   String get hint => switch (this) {
         ReadingStatus.wishlist => '나중에 읽으려고 담아둬요',
         ReadingStatus.reading => '오늘부터 읽기 시작해요',
-        ReadingStatus.finished => '날짜는 책 상세에서 입력할 수 있어요',
+        ReadingStatus.finished => '언제 다 읽었는지 이어서 물어봐요',
       };
 }
 

@@ -19,10 +19,12 @@ import '../../../../core/ui/app_snackbar.dart';
 import '../../../book/data/book_repository.dart';
 import '../../../book/domain/book.dart';
 import '../../../book/domain/reading_dates.dart';
+import '../../../book/presentation/widgets/finished_date_sheet.dart';
 import '../../../book/presentation/widgets/reading_date_overwrite_dialog.dart';
 import '../../../book/state/book_providers.dart';
 import '../../../card_editor/presentation/widgets/share_sheet.dart'
     show buildBookPurchaseUrl;
+import '../../state/calendar_providers.dart';
 
 Future<void> showBookQuickActionsSheet({
   required BuildContext context,
@@ -146,30 +148,48 @@ class _BookQuickActionsSheetState
     }
 
     try {
-      final ok = await confirmReadingDateToday(
-        context,
-        repo,
-        bookId: book.id,
-        kind: kind,
-      );
-      if (!ok) return;
-      await repo.setReadingDate(
-        bookId: book.id,
-        kind: kind,
-        date: DateTime.now(),
-      );
-      // 홈 NowReadingRow + 서재 책 목록 즉시 반영.
+      DateTime? date = DateTime.now();
+      if (kind == ReadingDateKind.started) {
+        final ok =
+            await confirmReadingDateToday(context, repo, bookId: book.id);
+        if (!ok) return;
+      } else {
+        final dates = await repo.getReadingDates(book.id);
+        if (!mounted) return;
+        final choice = await showFinishedDateSheet(
+          context,
+          bookTitle: book.title,
+          current: dates.finishedAt,
+          // 시작일이 있는 책은 날짜 없이는 '읽는 중'으로 남는다(libraryStatusOf).
+          allowUnknown: dates.isEmpty,
+        );
+        if (choice == null) return;
+        date = choice.date;
+      }
+      if (date == null) {
+        await repo.setReadingStatus(book.id, ReadingStatus.finished);
+      } else {
+        await repo.setReadingDate(bookId: book.id, kind: kind, date: date);
+      }
+      // 홈 NowReadingRow + 서재 책 목록·캘린더 즉시 반영.
       container
         ..invalidate(currentlyReadingProvider)
-        ..invalidate(myLibraryProvider);
+        ..invalidate(myLibraryProvider)
+        ..invalidate(readingDatesProvider(book.id))
+        ..invalidate(userBooksCalendarProvider);
       closeSheet();
       showAppSnackBarOn(
         messenger,
         kind == ReadingDateKind.started ? '읽기 시작에 표시했어요.' : '다 읽음으로 표시했어요.',
       );
-    } catch (_) {
+    } catch (e) {
       closeSheet();
-      showAppSnackBarOn(messenger, '표시하지 못했어요. 다시 시도해 주세요.');
+      showAppSnackBarOn(
+        messenger,
+        e is BookRepositoryException && e.code == 'VAL_DATE_RANGE'
+            ? '완독일은 시작일 이후여야 해요.'
+            : '표시하지 못했어요. 다시 시도해 주세요.',
+      );
     } finally {
       _settingDate = false;
     }

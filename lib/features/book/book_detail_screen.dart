@@ -110,7 +110,7 @@ class _BookBody extends ConsumerWidget {
         if (fromShare) ...[
           SharedBanner(sender: sender),
           const SizedBox(height: AppSpacing.s4),
-          LibraryActionButton(bookId: book.id, prominent: true),
+          LibraryActionButton(book: book, prominent: true),
           const SizedBox(height: AppSpacing.s6),
         ],
         // PR30-A 헤더 — 큰 중앙 표지 + 메타 + (로그인) 큰 별점
@@ -129,7 +129,7 @@ class _BookBody extends ConsumerWidget {
         MoodSummaryChips(bookId: book.id),
         const SizedBox(height: AppSpacing.s4),
         // PR30-B 액션 행 — 인용구 추가(주) + 서재 담기(보조) 1줄 Row
-        if (!fromShare) PrimaryActionRow(bookId: book.id),
+        if (!fromShare) PrimaryActionRow(book: book),
         if (fromShare) AddQuoteButton(bookId: book.id),
         const SizedBox(height: AppSpacing.s8),
         // "이 책에서 모은 구절" — 헤더에 "친구 N명도 담음" inline chip (PR30-B)
