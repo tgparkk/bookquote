@@ -19,6 +19,7 @@ import '../../../../core/ui/app_snackbar.dart';
 import '../../../book/data/book_repository.dart';
 import '../../../book/domain/book.dart';
 import '../../../book/domain/reading_dates.dart';
+import '../../../book/presentation/widgets/reading_date_overwrite_dialog.dart';
 import '../../../book/state/book_providers.dart';
 import '../../../card_editor/presentation/widgets/share_sheet.dart'
     show buildBookPurchaseUrl;
@@ -39,13 +40,25 @@ Future<void> showBookQuickActionsSheet({
   );
 }
 
-class _BookQuickActionsSheet extends ConsumerWidget {
+class _BookQuickActionsSheet extends ConsumerStatefulWidget {
   const _BookQuickActionsSheet({required this.book});
 
   final Book book;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BookQuickActionsSheet> createState() =>
+      _BookQuickActionsSheetState();
+}
+
+class _BookQuickActionsSheetState
+    extends ConsumerState<_BookQuickActionsSheet> {
+  /// 날짜 조회·확인·저장이 진행 중 — 연달아 누른 탭을 무시한다.
+  bool _settingDate = false;
+
+  Book get book => widget.book;
+
+  @override
+  Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     // [읽고 싶은 책으로]는 읽기 날짜가 없는 책에만 — 날짜가 있으면 상태 판정은
     // 날짜가 우선이라(libraryStatusOf) 눌러도 서재 필터에 반영되지 않는다.
@@ -94,14 +107,12 @@ class _BookQuickActionsSheet extends ConsumerWidget {
             _ActionTile(
               icon: Icons.play_arrow_rounded,
               label: '읽기 시작',
-              onTap: () =>
-                  _setReadingDate(context, ref, ReadingDateKind.started),
+              onTap: () => _setReadingDate(ReadingDateKind.started),
             ),
             _ActionTile(
               icon: Icons.check_circle_outline_rounded,
               label: '다 읽음',
-              onTap: () =>
-                  _setReadingDate(context, ref, ReadingDateKind.finished),
+              onTap: () => _setReadingDate(ReadingDateKind.finished),
             ),
             if (canMarkWishlist)
               _ActionTile(
@@ -120,31 +131,47 @@ class _BookQuickActionsSheet extends ConsumerWidget {
     );
   }
 
-  Future<void> _setReadingDate(
-    BuildContext context,
-    WidgetRef ref,
-    ReadingDateKind kind,
-  ) async {
+  Future<void> _setReadingDate(ReadingDateKind kind) async {
+    if (_settingDate) return;
+    _settingDate = true;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final repo = ref.read(bookRepositoryProvider);
+    // 기다리는 사이 사용자가 시트를 닫을 수 있다 — 그때는 ref를 못 쓰고, pop하면
+    // 뒤 화면이 닫힌다. 그래서 container와 이 시트의 route를 미리 잡아 둔다.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final sheet = ModalRoute.of(context);
+    void closeSheet() {
+      if (sheet?.isCurrent ?? false) navigator.pop();
+    }
+
     try {
-      await ref.read(bookRepositoryProvider).setReadingDate(
-            bookId: book.id,
-            kind: kind,
-            date: DateTime.now(),
-          );
+      final ok = await confirmReadingDateToday(
+        context,
+        repo,
+        bookId: book.id,
+        kind: kind,
+      );
+      if (!ok) return;
+      await repo.setReadingDate(
+        bookId: book.id,
+        kind: kind,
+        date: DateTime.now(),
+      );
       // 홈 NowReadingRow + 서재 책 목록 즉시 반영.
-      ref
+      container
         ..invalidate(currentlyReadingProvider)
         ..invalidate(myLibraryProvider);
-      navigator.pop();
+      closeSheet();
       showAppSnackBarOn(
         messenger,
         kind == ReadingDateKind.started ? '읽기 시작에 표시했어요.' : '다 읽음으로 표시했어요.',
       );
     } catch (_) {
-      navigator.pop();
+      closeSheet();
       showAppSnackBarOn(messenger, '표시하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      _settingDate = false;
     }
   }
 

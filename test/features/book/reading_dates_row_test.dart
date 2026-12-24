@@ -1,5 +1,7 @@
 // PR17-B: ReadingDatesRow 위젯 테스트.
 
+import 'dart:async';
+
 import 'package:bookquote/features/book/data/book_repository.dart';
 import 'package:bookquote/features/book/domain/reading_dates.dart';
 import 'package:bookquote/features/book/presentation/widgets/reading_dates_row.dart';
@@ -114,6 +116,29 @@ void main() {
     );
     // "5월 12일" 텍스트가 InkWell 자손으로 들어있어야 함
     expect(find.widgetWithText(InkWell, '5월 12일'), findsOneWidget);
+  });
+
+  testWidgets('날짜를 아직 못 불러왔으면 [오늘]이 눌리지 않는다 — 적어 둔 날짜를 덮어쓰지 않게',
+      (tester) async {
+    final fake = _FakeRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          readingDatesProvider('b1')
+              .overrideWith((ref) => Completer<ReadingDates>().future),
+          bookRepositoryProvider.overrideWithValue(fake),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ReadingDatesRow(bookId: 'b1')),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '오늘').at(1));
+    await tester.pump();
+
+    expect(fake.calls, isEmpty);
   });
 
   testWidgets('[지우기] 탭 → setReadingDate(kind, null)', (tester) async {

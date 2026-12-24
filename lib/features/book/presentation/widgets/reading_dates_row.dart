@@ -111,8 +111,10 @@ class _ReadingDatesRowState extends ConsumerState<ReadingDatesRow> {
 
   @override
   Widget build(BuildContext context) {
-    final dates = ref.watch(readingDatesProvider(widget.bookId)).value ??
-        const ReadingDates();
+    final loaded = ref.watch(readingDatesProvider(widget.bookId));
+    final dates = loaded.value ?? const ReadingDates();
+    // 적어 둔 날짜를 아직 모르면 못 누르게 — 빈 줄 알고 [오늘]로 덮어쓰지 않도록.
+    final busy = _busy || !loaded.hasValue;
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.s3),
@@ -122,7 +124,7 @@ class _ReadingDatesRowState extends ConsumerState<ReadingDatesRow> {
           _DateLine(
             label: '읽기 시작',
             date: dates.startedAt,
-            busy: _busy,
+            busy: busy,
             onToday: () => _set(ReadingDateKind.started, _today),
             onYesterday: () => _set(ReadingDateKind.started, _yesterday),
             onPickDate: () => _pickDate(ReadingDateKind.started),
@@ -132,7 +134,7 @@ class _ReadingDatesRowState extends ConsumerState<ReadingDatesRow> {
           _DateLine(
             label: '다 읽음',
             date: dates.finishedAt,
-            busy: _busy,
+            busy: busy,
             onToday: () => _set(ReadingDateKind.finished, _today),
             onYesterday: () => _set(ReadingDateKind.finished, _yesterday),
             onPickDate: () => _pickDate(ReadingDateKind.finished),
