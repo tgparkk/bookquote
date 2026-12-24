@@ -571,9 +571,13 @@ class QuoteRepository {
     return Quote.fromJson(row);
   }
 
-  /// 내 인용구 텍스트 검색 (PR20-B 출시 블로커 UX#2). `text` + `manual_book_text`
-  /// ilike `'%query%'`. RLS가 본인 것만 자연 게이트. 잠금 인용구(text=null,
-  /// `is_private=true`)는 NULL이 ilike 매칭 안 되므로 자연 제외.
+  /// 내 인용구 검색 (PR20-B 출시 블로커 UX#2). `text` + `manual_book_text` +
+  /// 연결한 책의 제목을 ilike `'%query%'`로 찾는다. RLS가 본인 것만 자연 게이트.
+  /// 잠금 인용구는 제외 — 본문 쪽은 text가 NULL이라 매칭이 안 되고, 제목 쪽은
+  /// `is_private=false`로 거른다.
+  ///
+  /// 책 제목은 임베드한 `books`의 조건이라 본문 조건과 따로 조회해 합친다. 각각
+  /// 최신순 [limit]개라 합쳐서 다시 잘라도 빠지는 게 없다.
   ///
   /// 빈 쿼리는 즉시 빈 리스트. ilike 와일드카드(`%`/`_`)는 escape.
   /// 책 정보 임베드해 N+1 회피.
@@ -590,17 +594,44 @@ class QuoteRepository {
         .replaceAll('%', r'\%')
         .replaceAll('_', r'\_');
     final pattern = '%$escaped%';
+    // `or(...)` 안에서는 쉼표·괄호가 구분자라 값을 따옴표로 감싼다 — 안 감싸면
+    // 쉼표가 든 문장 검색이 400(PGRST100)으로 실패한다.
+    final quoted =
+        '"${pattern.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
     try {
-      final rows = await _client
-          .from(_table)
-          .select('*, book:books(*)')
-          .eq('user_id', uid)
-          .or('text.ilike.$pattern,manual_book_text.ilike.$pattern')
-          .order('created_at', ascending: false)
-          .order('id', ascending: false)
-          .limit(limit);
+      final results = await Future.wait([
+        _client
+            .from(_table)
+            .select('*, book:books(*)')
+            .eq('user_id', uid)
+            .or('text.ilike.$quoted,manual_book_text.ilike.$quoted')
+            .order('created_at', ascending: false)
+            .order('id', ascending: false)
+            .limit(limit),
+        _client
+            .from(_table)
+            .select('*, book:books!inner(*)')
+            .eq('user_id', uid)
+            .eq('is_private', false)
+            .ilike('book.title', pattern)
+            .order('created_at', ascending: false)
+            .order('id', ascending: false)
+            .limit(limit),
+      ]);
+      final byId = {
+        for (final rows in results)
+          for (final r in rows) r['id'] as String: r,
+      };
+      final merged = byId.values.toList()
+        ..sort((a, b) {
+          final byDate = DateTime.parse(b['created_at'] as String)
+              .compareTo(DateTime.parse(a['created_at'] as String));
+          return byDate != 0
+              ? byDate
+              : (b['id'] as String).compareTo(a['id'] as String);
+        });
       final out = <QuoteWithBook>[];
-      for (final r in rows) {
+      for (final r in merged.take(limit)) {
         final row = Map<String, dynamic>.from(r);
         final bookJson = row['book'];
         final quote = await _decryptIfPrivate(row);

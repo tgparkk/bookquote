@@ -21,6 +21,7 @@ import '../book/domain/library_entry.dart';
 import '../book/domain/reading_dates.dart';
 import '../book/presentation/book_search_sheet.dart';
 import '../book/presentation/widgets/add_book_status_sheet.dart';
+import '../book/presentation/widgets/reading_date_overwrite_dialog.dart';
 import '../book/state/book_providers.dart';
 import '../quote/domain/quote_mood.dart';
 import '../quote/presentation/quote_list_view.dart';
@@ -104,6 +105,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(bookRepositoryProvider);
     try {
+      if (status == ReadingStatus.reading) {
+        final ok = await confirmReadingDateToday(
+          context,
+          repo,
+          bookId: book.id,
+          kind: ReadingDateKind.started,
+        );
+        if (!ok) return;
+      }
       await repo.addToLibrary(book.id, status: status);
       if (status == ReadingStatus.reading) {
         await repo.setReadingDate(
