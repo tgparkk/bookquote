@@ -5,8 +5,14 @@
 -- 2026-10-10 개정: 인용구만 세서 "사용 0"으로 오판했다(실제로는 출시 후 다른 사용자 9명이 책 21권을 담음).
 -- 실사용은 '독서 기록(책 담기·완독)'이 중심 → 책 지표와 '기록자' 정착 정의를 추가했다.
 --
--- 컬럼 (대표 계정 제외가 기본, *_mine만 대표 본인)
+-- 2026-12-24 개정: 구글 테스트 로봇을 뺀다. Play에 버전을 올릴 때마다 구글이 앱을 자동으로 돌리며 구글 로그인으로
+-- 가입하고 책까지 담아서, 그전 숫자는 절반 넘게 로봇이었다(DECISIONS 2026-12-24). 로봇 = 테스트 전용 메일이거나
+-- 세션 IP가 구글 네트워크. 로봇도 대부분 gmail 주소라 메일만 봐서는 못 거른다.
+-- ⚠️ 세션이 남아 있지 않은 계정은 IP를 알 수 없어 사람으로 센다. 12/17 주의 2명이 그런 경우다(버전을 올린 날이라 로봇으로 추정).
+--
+-- 컬럼 (대표 계정·로봇 제외가 기본, *_mine만 대표 본인)
 --   signups                  : 그 주 신규 가입
+--   bot_signups              : 그 주 가입 중 로봇으로 보고 뺀 수 (확인용)
 --   settled_writers          : 그 주 가입자 중 가입 후 14일 안에 서로 다른 2일 이상 '인용구'를 저장한 사람 (구 정의)
 --   settled_recorders        : 그 주 가입자 중 가입 후 14일 안에 서로 다른 2일 이상 '기록'(인용구 저장 또는 책 담기)한 사람
 --                              최근 2주 행은 14일 창이 안 끝나 아직 늘어날 수 있다.
@@ -23,28 +29,50 @@ with weeks as (
   select generate_series(date '2026-08-03', (now() at time zone 'Asia/Seoul')::date, interval '7 days')::date as wk
 ), owner as (
   select id from auth.users where email = 'sttgpark@gmail.com'
+), google_nets as (
+  -- https://www.gstatic.com/ipranges/goog.json 에서 Test Lab·구글 사내망·GCP가 쓰는 대역만 묶음 (2026-12-24)
+  select string_to_array(
+    '34.0.0.0/9 34.128.0.0/10 35.184.0.0/13 35.192.0.0/11 35.224.0.0/11 104.132.0.0/14 104.154.0.0/15 '
+    '104.196.0.0/14 108.170.192.0/18 108.177.0.0/17 136.22.0.0/15 142.250.0.0/15 172.217.0.0/16 172.253.0.0/16 '
+    '173.194.0.0/16 192.178.0.0/15 199.36.154.0/23 199.36.156.0/24 209.85.128.0/17 216.58.192.0/19 '
+    '216.239.32.0/19 64.233.160.0/19 66.102.0.0/20 66.249.64.0/19 70.32.128.0/19 72.14.192.0/18 74.125.0.0/16 '
+    '2001:4860::/32 2404:6800::/32 2600:1900::/28 2607:f8b0::/32 2a00:1450::/32', ' ')::inet[] as nets
+), bots as (
+  select u.id, u.created_at
+  from auth.users u
+  where u.email like '%@cloudtestlabaccounts.com'
+     or exists (select 1 from auth.sessions s, google_nets g
+                 where s.user_id = u.id and s.ip <<= any(g.nets))
+), excluded as (
+  select id from owner
+  union
+  select id from bots
+), bot_signups as (
+  select date_trunc('week', created_at at time zone 'Asia/Seoul')::date as wk, count(*) as n
+  from bots
+  group by 1
 ), signups as (
   select date_trunc('week', created_at at time zone 'Asia/Seoul')::date as wk, count(*) as n
   from auth.users
-  where id not in (select id from owner)
+  where id not in (select id from excluded)
   group by 1
 ), quotes as (
   select date_trunc('week', q.created_at at time zone 'Asia/Seoul')::date as wk,
-         count(*) filter (where q.user_id not in (select id from owner))                as others,
-         count(distinct q.user_id) filter (where q.user_id not in (select id from owner)) as other_writers,
+         count(*) filter (where q.user_id not in (select id from excluded))                as others,
+         count(distinct q.user_id) filter (where q.user_id not in (select id from excluded)) as other_writers,
          count(*) filter (where q.user_id in (select id from owner))                    as mine
   from public.quotes q
   group by 1
 ), books as (
   select date_trunc('week', b.added_at at time zone 'Asia/Seoul')::date as wk,
-         count(*) filter (where b.user_id not in (select id from owner))                as others,
-         count(distinct b.user_id) filter (where b.user_id not in (select id from owner)) as other_adders,
+         count(*) filter (where b.user_id not in (select id from excluded))                as others,
+         count(distinct b.user_id) filter (where b.user_id not in (select id from excluded)) as other_adders,
          count(*) filter (where b.user_id in (select id from owner))                    as mine
   from public.user_books b
   group by 1
 ), finished as (
   select date_trunc('week', coalesce(b.finished_at, (b.added_at at time zone 'Asia/Seoul')::date))::date as wk,
-         count(*) filter (where b.user_id not in (select id from owner)) as others,
+         count(*) filter (where b.user_id not in (select id from excluded)) as others,
          count(*) filter (where b.user_id in (select id from owner))     as mine
   from public.user_books b
   where b.finished_at is not null
@@ -58,7 +86,7 @@ with weeks as (
 ), active as (
   select date_trunc('week', r.at at time zone 'Asia/Seoul')::date as wk, count(distinct r.user_id) as n
   from records r
-  where r.user_id not in (select id from owner)
+  where r.user_id not in (select id from excluded)
   group by 1
 ), settled as (
   select date_trunc('week', u.created_at at time zone 'Asia/Seoul')::date as wk,
@@ -71,13 +99,14 @@ with weeks as (
                                   where r.user_id = u.id
                                     and r.at < u.created_at + interval '14 days') >= 2)        as recorders
   from auth.users u
-  where u.id not in (select id from owner)
+  where u.id not in (select id from excluded)
   group by 1
 )
 select w.wk as week_mon,
        case when w.wk < date '2026-09-28' then '기준선'
             else 'W' || ((w.wk - date '2026-09-28') / 7 + 1) end as phase,
        coalesce(s.n, 0)             as signups,
+       coalesce(bs.n, 0)            as bot_signups,
        coalesce(st.writers, 0)      as settled_writers,
        coalesce(st.recorders, 0)    as settled_recorders,
        coalesce(a.n, 0)             as active_recorders,
@@ -91,6 +120,7 @@ select w.wk as week_mon,
        coalesce(f.mine, 0)          as finished_mine
 from weeks w
 left join signups  s  on s.wk  = w.wk
+left join bot_signups bs on bs.wk = w.wk
 left join settled  st on st.wk = w.wk
 left join active   a  on a.wk  = w.wk
 left join books    b  on b.wk  = w.wk
