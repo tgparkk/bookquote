@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/app_snackbar.dart';
 import '../../library/state/calendar_providers.dart';
+import '../../me/state/me_providers.dart';
 import '../data/book_repository.dart';
 import '../domain/book.dart';
 import '../domain/reading_dates.dart';
@@ -15,61 +16,53 @@ import 'widgets/add_book_status_sheet.dart';
 import 'widgets/finished_date_sheet.dart';
 import 'widgets/reading_date_overwrite_dialog.dart';
 
-/// 담았으면 true, 취소·실패면 false. [action]은 성공 안내에 붙는다.
-Future<bool> addBookToLibraryFlow(
+/// [action]은 성공 안내에 붙는다.
+Future<void> addBookToLibraryFlow(
   BuildContext context,
   WidgetRef ref, {
   required Book book,
   SnackBarAction? action,
 }) async {
+  // "읽었어요"에 쓸 날짜는 시트를 띄우기 전에 불러 두어 다음 시트가 바로 뜨게 한다.
+  final repo = ref.read(bookRepositoryProvider);
+  // 안 쓰고 끝나는 길에서 조회 실패가 처리되지 않은 오류(치명적 크래시)로 새지 않게.
+  final dates = repo.getReadingDates(book.id)..ignore();
   final status = await showAddBookStatusSheet(context, book: book);
-  if (status == null || !context.mounted) return false;
+  if (status == null || !context.mounted) return;
 
   // 저장하는 사이 화면이 사라질 수 있어 ref 대신 쓸 것들을 미리 잡아 둔다.
   final messenger = ScaffoldMessenger.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
-  final repo = ref.read(bookRepositoryProvider);
   try {
+    DateTime? started;
     DateTime? finished;
     if (status == ReadingStatus.reading) {
       final ok = await confirmReadingDateToday(context, repo, bookId: book.id);
-      if (!ok) return false;
+      if (!ok) return;
+      started = DateTime.now();
     } else if (status == ReadingStatus.finished) {
-      final dates = await repo.getReadingDates(book.id);
-      if (!context.mounted) return false;
-      final choice = await showFinishedDateSheet(
-        context,
-        bookTitle: book.title,
-        current: dates.finishedAt,
-        // 시작일만 있는 책은 날짜 없이는 '읽는 중'으로 남는다(libraryStatusOf).
-        allowUnknown: dates.startedAt == null || dates.finishedAt != null,
-      );
-      if (choice == null) return false;
+      final choice =
+          await askFinishedDate(context, dates, bookTitle: book.title);
+      if (choice == null) {
+        showAppSnackBarOn(messenger, '담지 않았어요.');
+        return;
+      }
       finished = choice.date;
     }
 
-    // 완독일을 먼저 — 시작일보다 앞서 거절되면 아무것도 담기지 않게.
-    if (finished != null) {
-      await repo.setReadingDate(
-        bookId: book.id,
-        kind: ReadingDateKind.finished,
-        date: finished,
-      );
-    }
-    await repo.addToLibrary(book.id, status: status);
-    if (status == ReadingStatus.reading) {
-      await repo.setReadingDate(
-        bookId: book.id,
-        kind: ReadingDateKind.started,
-        date: DateTime.now(),
-      );
-    }
+    await repo.addToLibrary(
+      book.id,
+      status: status,
+      startedAt: started,
+      finishedAt: finished,
+    );
     container
       ..invalidate(myLibraryProvider)
       ..invalidate(isInLibraryProvider(book.id))
       ..invalidate(currentlyReadingProvider)
       ..invalidate(readingDatesProvider(book.id))
-      ..invalidate(userBooksCalendarProvider);
+      ..invalidate(userBooksCalendarProvider)
+      ..invalidate(myBookCountProvider);
     showAppSnackBarOn(
       messenger,
       switch (status) {
@@ -79,7 +72,6 @@ Future<bool> addBookToLibraryFlow(
       },
       action: action,
     );
-    return true;
   } on BookRepositoryException catch (e) {
     showAppSnackBarOn(
       messenger,
@@ -89,9 +81,7 @@ Future<bool> addBookToLibraryFlow(
         _ => '서재에 추가하지 못했어요.',
       },
     );
-    return false;
   } catch (_) {
     showAppSnackBarOn(messenger, '서재에 추가하지 못했어요.');
-    return false;
   }
 }

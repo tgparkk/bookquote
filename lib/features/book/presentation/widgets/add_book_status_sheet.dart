@@ -3,9 +3,8 @@
 // 책 담기 공통 흐름(`addBookToLibraryFlow`)이 띄운다. 반환은
 // [ReadingStatus]? (취소·바깥 탭은 null). 흐름이 그 값을 보고:
 //   wishlist → addToLibrary만
-//   reading  → addToLibrary + setReadingDate(started_at=today)
-//   finished → `showFinishedDateSheet`로 언제 읽었는지 묻고, 고른 날짜가 있으면
-//              setReadingDate(finished_at) + addToLibrary
+//   reading  → addToLibrary(started_at=today)
+//   finished → `askFinishedDate`로 언제 읽었는지 묻고 addToLibrary(finished_at)
 // 로 분기한다. "기억이 안 나요"면 날짜를 채우지 않는다 — 캘린더가 가짜 데이터로
 // 더럽혀지지 않게. 고른 상태는 `user_books.reading_status`에도 저장돼
 // 서재 [책] 상태 필터가 쓴다(2026-09-26).
@@ -59,41 +58,44 @@ class _AddBookStatusBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: AppSpacing.s3),
-        Container(
-          width: 36,
-          height: 4,
-          decoration: BoxDecoration(
-            color: context.colors.border, // primary200 → border
-            borderRadius: BorderRadius.circular(2),
+    // 가로 화면·큰 글꼴에선 시트 높이를 넘는다 — 스크롤.
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: AppSpacing.s3),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: context.colors.border, // primary200 → border
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.s4),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-          child: Column(
-            children: [
-              Text('어떻게 담을까요?', style: textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                book.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodySmall?.copyWith(
-                  color: context.colors.onSurfaceSubtle, // primary500 → onSurfaceSubtle
+          const SizedBox(height: AppSpacing.s4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+            child: Column(
+              children: [
+                Text('어떻게 담을까요?', style: textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(
+                  book.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: context.colors.onSurfaceSubtle, // primary500 → onSurfaceSubtle
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.s4),
-        for (final s in ReadingStatus.values)
-          _StatusTile(status: s, onTap: () => Navigator.of(context).pop(s)),
-        const SizedBox(height: AppSpacing.s2),
-      ],
+          const SizedBox(height: AppSpacing.s4),
+          for (final s in ReadingStatus.values)
+            _StatusTile(status: s, onTap: () => Navigator.of(context).pop(s)),
+          const SizedBox(height: AppSpacing.s2),
+        ],
+      ),
     );
   }
 }

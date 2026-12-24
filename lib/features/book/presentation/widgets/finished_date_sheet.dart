@@ -7,9 +7,29 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_semantic_colors.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../domain/reading_dates.dart';
 
 /// 시트의 답. `date`가 null이면 "기억이 안 나요".
 typedef FinishedDateChoice = ({DateTime? date});
+
+/// 읽기 날짜 [dates]를 기다렸다가 시트를 띄운다. 책 담기와 길게 누르기 [다 읽음]의
+/// 공통 규칙 — 조회 실패는 그대로 던지고, 그 사이 화면이 사라지면 null.
+Future<FinishedDateChoice?> askFinishedDate(
+  BuildContext context,
+  Future<ReadingDates> dates, {
+  required String bookTitle,
+}) async {
+  final current = await dates;
+  if (!context.mounted) return null;
+  return showFinishedDateSheet(
+    context,
+    bookTitle: bookTitle,
+    current: current.finishedAt,
+    // 날짜가 이미 있으면 "날짜 없이"가 성립하지 않는다 — 시작일만 있으면 '읽는 중'으로
+    // 남고(libraryStatusOf), 완독일이 있으면 그 날짜가 남는다.
+    allowUnknown: current.isEmpty,
+  );
+}
 
 /// 취소(바깥 탭·뒤로)는 null. [current]는 이미 적혀 있는 완독일.
 Future<FinishedDateChoice?> showFinishedDateSheet(

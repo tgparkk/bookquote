@@ -1,7 +1,8 @@
 // 서재 책 카드 long-press 액션시트 (PR6 — 2026-05-28).
 //
 // Letterboxd 패턴: 표지 길게 누르면 책 상세로 가지 않고 바로 액션시트가 떠
-// 인용구 추가·읽기 시작·다 읽음·공유 4개 동선을 1탭으로 처리. 읽기 날짜가 없는
+// 인용구 추가·읽기 시작·다 읽음·공유 4개 동선으로 바로 간다([다 읽음]은 언제 읽었는지
+// 한 번 더 고른다). 읽기 날짜가 없는
 // 책엔 [읽고 싶은 책으로]도(서재 상태 필터 정리용, 2026-09-26).
 // 서재 4뷰(shelf/grid/list/stack)에서 공통 호출.
 //
@@ -154,14 +155,10 @@ class _BookQuickActionsSheetState
             await confirmReadingDateToday(context, repo, bookId: book.id);
         if (!ok) return;
       } else {
-        final dates = await repo.getReadingDates(book.id);
-        if (!mounted) return;
-        final choice = await showFinishedDateSheet(
+        final choice = await askFinishedDate(
           context,
+          repo.getReadingDates(book.id),
           bookTitle: book.title,
-          current: dates.finishedAt,
-          // 시작일이 있는 책은 날짜 없이는 '읽는 중'으로 남는다(libraryStatusOf).
-          allowUnknown: dates.isEmpty,
         );
         if (choice == null) return;
         date = choice.date;
