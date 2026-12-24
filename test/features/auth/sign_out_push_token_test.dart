@@ -22,14 +22,31 @@ final _expiresAt =
 
 String _part(Map<String, Object> json) =>
     base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
-final _userToken = '${_part({'alg': 'HS256', 'typ': 'JWT'})}.'
-    '${_part({'sub': 'u1', 'exp': _expiresAt})}.sig';
+String _jwt(String uid) => '${_part({'alg': 'HS256', 'typ': 'JWT'})}.'
+    '${_part({'sub': uid, 'exp': _expiresAt})}.sig';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  /// 서버의 device_tokens.
-  late Set<String> serverTokens;
+  /// 서버의 device_tokens — 토큰 → 주인.
+  late Map<String, String> serverTokens;
+
+  Future<void> signIn(String uid) => supabase.auth.recoverSession(
+        jsonEncode({
+          'access_token': _jwt(uid),
+          'refresh_token': 'r',
+          'token_type': 'bearer',
+          'expires_in': 3600,
+          'expires_at': _expiresAt,
+          'user': {
+            'id': uid,
+            'aud': 'authenticated',
+            'app_metadata': <String, Object>{},
+            'user_metadata': <String, Object>{},
+            'created_at': '2026-01-01T00:00:00Z',
+          },
+        }),
+      );
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -43,12 +60,16 @@ void main() {
         autoRefreshToken: false,
       ),
       httpClient: MockClient((req) async {
-        final isOwner = req.headers['Authorization'] == 'Bearer $_userToken';
         if (req.method == 'DELETE' &&
-            req.url.path == '/rest/v1/device_tokens' &&
-            isOwner) {
-          serverTokens
-              .remove(req.url.queryParameters['token']!.replaceFirst('eq.', ''));
+            req.url.path == '/rest/v1/device_tokens') {
+          // RLS처럼 요청한 사람이 주인인 행만, 그중 조건에 맞는 것만 지운다.
+          final query = req.url.queryParameters;
+          serverTokens.removeWhere(
+            (token, owner) =>
+                req.headers['Authorization'] == 'Bearer ${_jwt(owner)}' &&
+                query['token'] == 'eq.$token' &&
+                (query['user_id'] ?? 'eq.$owner') == 'eq.$owner',
+          );
         }
         return http.Response('', 204, request: req);
       }),
@@ -62,23 +83,8 @@ void main() {
   });
 
   setUp(() async {
-    serverTokens = {'this-phone', 'other-phone'};
-    await supabase.auth.recoverSession(
-      jsonEncode({
-        'access_token': _userToken,
-        'refresh_token': 'r',
-        'token_type': 'bearer',
-        'expires_in': 3600,
-        'expires_at': _expiresAt,
-        'user': {
-          'id': 'u1',
-          'aud': 'authenticated',
-          'app_metadata': <String, Object>{},
-          'user_metadata': <String, Object>{},
-          'created_at': '2026-01-01T00:00:00Z',
-        },
-      }),
-    );
+    serverTokens = {'this-phone': 'u1', 'other-phone': 'u1'};
+    await signIn('u1');
   });
 
   ProviderContainer containerWith(PushService push) {
@@ -96,7 +102,7 @@ void main() {
     await container.read(authControllerProvider.notifier).signOut();
 
     expect(supabase.auth.currentSession, isNull);
-    expect(serverTokens, {'other-phone'});
+    expect(serverTokens, {'other-phone': 'u1'});
   });
 
   test('토큰 조회가 끝나지 않아도 로그아웃은 된다', () {
@@ -109,5 +115,19 @@ void main() {
 
       expect(supabase.auth.currentSession, isNull);
     });
+  });
+
+  test('늦게 끝난 삭제가 그사이 로그인한 계정의 토큰을 지우지 않는다', () async {
+    final tokenLookup = Completer<String?>();
+    final push = PushService.withToken(() => tokenLookup.future);
+
+    final stopping = push.stop(); // u1의 로그아웃이 기다리다 포기한 삭제
+    await supabase.auth.signOut();
+    await signIn('u2');
+    serverTokens['this-phone'] = 'u2'; // 같은 휴대폰을 u2가 다시 등록
+    tokenLookup.complete('this-phone');
+    await stopping;
+
+    expect(serverTokens['this-phone'], 'u2');
   });
 }

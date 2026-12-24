@@ -148,10 +148,18 @@ class PushService {
   Future<void> stop() async {
     _started = false;
     if (kIsWeb || !isSupabaseReady) return;
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
     try {
       final token = await _getToken();
       if (token != null) {
-        await supabase.from('device_tokens').delete().eq('token', token);
+        // user_id까지 — 토큰 조회가 늦어 그사이 다른 계정이 로그인했으면 그 계정의
+        // 등록을 지우지 않는다.
+        await supabase
+            .from('device_tokens')
+            .delete()
+            .eq('token', token)
+            .eq('user_id', uid);
       }
     } catch (_) {
       // 무시 — 토큰 cascade(계정 삭제)나 다음 기기 정리로 회수.
