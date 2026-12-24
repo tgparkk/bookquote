@@ -175,7 +175,13 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
           ],
         ),
         data: (stats) {
-          if (stats.slides.isEmpty) return const _EmptyView();
+          if (stats.slides.isEmpty) {
+            return _EmptyView(
+              year: year,
+              // 1월 — 결산은 작년 것이라, 오늘 날짜로 담으면 채워지지 않는다.
+              isLastYear: year < ref.read(wrappedClockProvider)().year,
+            );
+          }
           _precacheCovers(stats);
           return _body(stats, displayName);
         },
@@ -312,7 +318,10 @@ class WrappedPageDots extends StatelessWidget {
 }
 
 class _EmptyView extends StatelessWidget {
-  const _EmptyView();
+  const _EmptyView({required this.year, required this.isLastYear});
+
+  final int year;
+  final bool isLastYear;
 
   @override
   Widget build(BuildContext context) {
@@ -324,10 +333,18 @@ class _EmptyView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              '올해 완독한 책을 기록하면 결산을 만들어 드려요',
+              '$year년에 다 읽은 책을 담으면 결산을 만들어 드려요',
               textAlign: TextAlign.center,
               style: textTheme.bodyLarge,
             ),
+            if (isLastYear) ...[
+              const SizedBox(height: AppSpacing.s2),
+              Text(
+                '작년에 읽은 책은 완독일을 $year년 날짜로 골라 주세요.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+            ],
             const SizedBox(height: AppSpacing.s4),
             FilledButton(
               onPressed: () => context.go('/library'),
